@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BYTE CITY | NIGHT WATCH — API Testing Console</title>
+  <link rel="stylesheet" href="/tester/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div>
+        <h1>BYTE CITY | NIGHT WATCH</h1>
+        <p class="subtitle">API Testing Console (Organizer &amp; Judge Tool)</p>
+      </div>
+      <span id="global-status-pill" class="pill pill-neutral">Not Checked</span>
+    </div>
+  </header>
+
+  <main class="container grid-layout">
+    <!-- Section A: API Connection -->
+    <section class="card" id="section-connection">
+      <h2>A. API Connection</h2>
+      <div class="row">
+        <div class="field grow">
+          <label for="base-url">API Base URL</label>
+          <input type="url" id="base-url" placeholder="https://your-domain.example" />
+        </div>
+        <div class="actions-inline">
+          <button id="btn-health" class="btn btn-primary" type="button">Check Health</button>
+        </div>
+      </div>
+      <div class="meta-grid">
+        <div><strong>Status:</strong> <span id="conn-status">Not checked</span></div>
+        <div><strong>HTTP Status:</strong> <span id="conn-http">—</span></div>
+        <div><strong>Last Checked:</strong> <span id="conn-time">—</span></div>
+      </div>
+      <div class="code-wrap">
+        <div class="code-label">Health Response / Error Details</div>
+        <pre id="conn-output" class="code-box">{}</pre>
+      </div>
+    </section>
+
+    <!-- Section B: Event Testing -->
+    <section class="card" id="section-event">
+      <h2>B. Single Event Testing (<code>POST /decide</code>)</h2>
+      <div class="row">
+        <div class="field">
+          <label for="ev-session-id">Session ID</label>
+          <input type="text" id="ev-session-id" value="S-TEST-01" />
+        </div>
+        <div class="field">
+          <label for="ev-seq">Sequence (<code>seq</code>)</label>
+          <input type="number" id="ev-seq" value="1" min="1" />
+        </div>
+        <div class="field grow">
+          <label for="ev-type">Event Type</label>
+          <select id="ev-type">
+            <option value="SESSION_START">SESSION_START</option>
+            <option value="SALARY_CREDIT">SALARY_CREDIT</option>
+            <option value="REMITTANCE_IN">REMITTANCE_IN</option>
+            <option value="TRANSFER">TRANSFER</option>
+            <option value="CARD_TXN">CARD_TXN</option>
+            <option value="BILL_PAY">BILL_PAY</option>
+            <option value="MFS_CASHOUT">MFS_CASHOUT</option>
+            <option value="LOGIN">LOGIN</option>
+            <option value="SIM_SWAP">SIM_SWAP</option>
+            <option value="DEVICE_CHANGE">DEVICE_CHANGE</option>
+            <option value="PASSWORD_RESET">PASSWORD_RESET</option>
+            <option value="BENEFICIARY_ADD">BENEFICIARY_ADD</option>
+            <option value="RULES_UPDATE">RULES_UPDATE</option>
+            <option value="ANALYST_VERDICT">ANALYST_VERDICT</option>
+            <option value="SESSION_END">SESSION_END</option>
+          </select>
+        </div>
+        <div class="field grow">
+          <label for="ev-preset">Load Official Preset</label>
+          <select id="ev-preset">
+            <option value="">-- Select Preset --</option>
+            <option value="SESSION_START">SESSION_START</option>
+            <option value="SALARY_CREDIT">SALARY_CREDIT</option>
+            <option value="CARD_TXN">CARD_TXN</option>
+            <option value="TRANSFER">TRANSFER</option>
+            <option value="RULES_UPDATE">RULES_UPDATE</option>
+            <option value="ANALYST_VERDICT">ANALYST_VERDICT</option>
+            <option value="SESSION_END">SESSION_END</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="ev-json">Request JSON Payload</label>
+        <textarea id="ev-json" rows="12" spellcheck="false"></textarea>
+      </div>
+
+      <div id="ev-error-banner" class="alert hidden"></div>
+
+      <div class="actions-inline">
+        <button id="btn-send-event" class="btn btn-primary" type="button">Send Event</button>
+        <button id="btn-reset-event" class="btn btn-secondary" type="button">Reset Editor</button>
+      </div>
+
+      <div class="meta-grid">
+        <div><strong>HTTP Status:</strong> <span id="ev-resp-status">—</span></div>
+        <div><strong>Duration:</strong> <span id="ev-resp-duration">—</span></div>
+        <div><strong>Outcome:</strong> <span id="ev-resp-state">—</span></div>
+      </div>
+
+      <div class="split-2">
+        <div class="code-wrap">
+          <div class="code-label">Sent Request JSON</div>
+          <pre id="ev-req-preview" class="code-box">—</pre>
+        </div>
+        <div class="code-wrap">
+          <div class="code-label">Raw API Response JSON</div>
+          <pre id="ev-resp-preview" class="code-box">—</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section C: Sequential Night Simulator -->
+    <section class="card" id="section-night0">
+      <h2>C. Sequential Night Simulator (Official Night 0)</h2>
+      <p class="muted">
+        Loads <code>Night_Watch_Night_0.json</code> (Night <code>P-03</code>, session <code>S-014</code>) and sends each delivery through <code>POST /decide</code>.
+      </p>
+      <div class="actions-inline">
+        <button id="btn-load-night0" class="btn btn-primary" type="button">Load Night 0</button>
+        <button id="btn-next-night0" class="btn btn-secondary" type="button" disabled>Send Next Event</button>
+        <button id="btn-run-all-night0" class="btn btn-secondary" type="button" disabled>Run All Remaining</button>
+        <button id="btn-reset-night0" class="btn btn-secondary" type="button">Reset View</button>
+      </div>
+
+      <div class="meta-grid">
+        <div><strong>Progress:</strong> <span id="n0-progress">0 / 0</span></div>
+        <div><strong>Passed:</strong> <span id="n0-passed">0</span></div>
+        <div><strong>Failed:</strong> <span id="n0-failed">0</span></div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Seq</th>
+              <th>Type</th>
+              <th>Wave</th>
+              <th>HTTP</th>
+              <th>Result</th>
+              <th>Inspect</th>
+            </tr>
+          </thead>
+          <tbody id="n0-table-body">
+            <tr><td colspan="7" class="muted center">Click "Load Night 0" to begin.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="n0-inspect-panel" class="code-wrap hidden">
+        <div class="code-label" id="n0-inspect-title">Delivery Inspector</div>
+        <div class="split-2">
+          <pre id="n0-inspect-req" class="code-box"></pre>
+          <pre id="n0-inspect-resp" class="code-box"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section D: Local Test History -->
+    <section class="card" id="section-history">
+      <div class="row row-between">
+        <h2>D. Local Test History</h2>
+        <button id="btn-clear-history" class="btn btn-secondary btn-sm" type="button">Clear History</button>
+      </div>
+      <p class="muted">Stored in browser <code>localStorage</code> only. This is not the backend database event history.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Session ID</th>
+              <th>Seq</th>
+              <th>Type</th>
+              <th>HTTP</th>
+              <th>Duration</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody id="history-table-body">
+            <tr><td colspan="7" class="muted center">No requests sent yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section E: API Documentation -->
+    <section class="card" id="section-docs">
+      <h2>E. Official API Quick Reference</h2>
+      <ul>
+        <li><strong><code>GET /health</code></strong> — Returns HTTP <code>200</code> with <code>{"status":"ok"}</code>.</li>
+        <li><strong><code>POST /decide</code></strong> — Accepts one event JSON object (envelope: <code>session_id</code>, <code>seq</code>, <code>type</code>, <code>ts</code>, <code>received_at</code> + type-specific fields) and returns HTTP <code>200</code> decision JSON, or HTTP <code>400</code>/<code>409</code>/<code>422</code> <code>{"error":"&lt;CODE&gt;"}</code>.</li>
+      </ul>
+      <div class="split-2">
+        <div class="code-wrap">
+          <div class="code-label">Example Request (Non-Money Event)</div>
+          <pre class="code-box">{
+  "session_id": "S-014",
+  "seq": 7,
+  "type": "SESSION_END",
+  "ts": "2026-12-10T23:30:00+06:00",
+  "received_at": "2026-12-10T23:30:00+06:00"
+}</pre>
+        </div>
+        <div class="code-wrap">
+          <div class="code-label">Example Response (Non-Money Event)</div>
+          <pre class="code-box">{
+  "decision": "ACK",
+  "reason_codes": ["NONE"],
+  "matched_rules": [],
+  "actions": []
+}</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/tester/app.js"></script>
+</body>
+</html>
