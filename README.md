@@ -2,94 +2,37 @@
 
 Real-time deterministic fraud rule engine and banking night monitoring service for **BYTE CITY | AI Hackathon (RUET CSE Fest 2K27)**, presented by Pubali Bank PLC.
 
----
+## 1. Architecture (Zero-Latency In-Memory)
 
-## 1. Challenge Overview & Architecture
+- **API**: FastAPI + Uvicorn (`--workers 1`) exposing `GET /health` and `POST /decide` (plus non-graded Organizer Testing Console at `/tester`).
+- **State Store**: Isolated per-`session_id` in-memory store (`app/services/session_store.py`) with `asyncio.Lock` and `asyncio.Condition` for out-of-order (`gap_timeout_ms`) buffering and concurrency safety. No external database required.
+- **Rule Engine**: Deterministic Desk English parser, compiler, fact resolver (8 built-in facts + 49 `f.*` features), and evaluator (`DECLINE > HOLD > APPROVE`, winning-decision `reason_codes`, `422 COMPILATION_FAILED`).
+- **Banking Engine**: `Decimal`-safe balances, open holds, Dhaka-hour hold capacity, permanent freezes, `INTERNAL` transfers, and `ANALYST_VERDICT` resolution.
 
-Every simulated banking night (`session_id`) streams events (`seq = 1..N`) to `POST /decide`. The service:
-- Reconstructs event order per `session_id` (handling out-of-order waves up to `gap_timeout_ms`, duplicate replays, `PAYLOAD_MISMATCH`, and `STALE_SEQ`).
-- Compiles Desk English fraud rules deterministically into executable ASTs (`SESSION_START` and `RULES_UPDATE`).
-- Computes built-in facts and 34 historical `f.*` features over prior valid, non-duplicate events in `seq` order.
-- Enforces the 7-step banking decision pipeline with `Decimal`-safe arithmetic, PostgreSQL row-level locking (`SELECT ... FOR UPDATE`), hold capacity per Dhaka hour, permanent freezes, and `ANALYST_VERDICT` resolution.
-- Provides a non-graded **Organizer Testing UI** at `/tester`.
-
-## 2. Technology Stack
-
-- **Backend**: Python 3.11+, FastAPI, Pydantic, Uvicorn (`--workers 1` or multi-worker safe via PostgreSQL row locks)
-- **Database**: PostgreSQL (Neon), SQLAlchemy 2.x (async), `asyncpg`, Alembic
-- **Rule Engine**: Deterministic custom Lexer, Keyword Mapper, Parser, Compiler, Fact Resolver, and Evaluator (no external LLM runtime calls)
-- **Testing UI**: HTML5, CSS3, Vanilla JavaScript (`/tester`)
-- **QA**: Pytest, `pytest-asyncio`, HTTPX
-
-## 3. Database Schema
-
-Managed via Alembic (`alembic/versions/0001_initial_schema.py`):
-- `sessions`: Per-night config, `next_expected_seq`, active ruleset metadata
-- `accounts`: `(session_id, account_id)` unique, `Numeric(24,0)` `balance` & `reserved_balance`, `is_frozen`
-- `events`: `(session_id, seq)` unique, indexed by `(session_id, ts)` and `(session_id, event_type)`, `JSONB` payload
-- `event_responses`: `(session_id, seq)` unique, `payload_hash`, `canonical_payload`, `http_status`, `response_body` for exact duplicate replay
-- `holds`: `(session_id, ref_seq)` unique, `dhaka_hour` for hourly capacity enforcement, `status` (`OPEN` / `FRAUD` / `LEGIT`)
-- `confirmed_fraud_payees`: `(session_id, counterparty_account_id)` unique
-- `rulesets` & `compiled_rules`: Versioned ruleset history and compiled ASTs
-
-## 4. Environment & Neon PostgreSQL Setup
-
-1. Copy `.env.example` to `.env` (already created locally with a placeholder).
-2. Set `DATABASE_URL` in `.env` to your Neon PostgreSQL connection string:
-   ```env
-   DATABASE_URL=postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require
-   APP_ENV=production
-   LOG_LEVEL=INFO
-   CORS_ORIGINS=https://your-domain.example
-   ```
-   `app/config.py` automatically converts `postgresql://` to `postgresql+asyncpg://` and maps `sslmode=require` to `asyncpg` SSL `connect_args`.
-
-## 5. Local Installation & Running
+## 2. Local Run
 
 ```bash
 python -m venv .venv
 # Windows: .venv\Scripts\activate  |  Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
-
-# Run database migrations
-alembic upgrade head
-
-# Start the server
 python run.py
 ```
 
-- Health endpoint: `http://localhost:8000/health`
-- Decision endpoint: `http://localhost:8000/decide`
-- Organizer Testing UI: `http://localhost:8000/tester`
+- Health: `http://localhost:8000/health`
+- Decide: `POST http://localhost:8000/decide`
+- Testing Console: `http://localhost:8000/tester`
 
-## 6. Running Tests
-
-Tests use an isolated in-memory SQLite async engine (`tests/conftest.py`) and **never** touch your production Neon database:
+## 3. Running Tests
 
 ```bash
 python -m pytest -v
 ```
 
-To replay Night 0 (`sample_data/Night_Watch_Night_0.json`) specifically:
+## 4. Public HTTPS Deployment (Render / Railway / Fly.io)
 
-```bash
-python -m pytest tests/e2e/test_night0.py -v
-```
+Deploy directly from GitHub (`--workers 1` is required for in-memory session state):
 
-## 7. Official API Reference
-
-- `GET /health` -> `200 {"status":"ok"}`
-- `POST /decide` -> `200` JSON decision (`decision`, `reason_codes`, `matched_rules`, `actions`, plus `balance_after`, `facts`, `explanation` on money events) or `400`/`409`/`422` `{"error":"<CODE>"}`.
-
-## 8. Deployment (Public HTTPS)
-
-A `Dockerfile` and `Procfile` are included for PaaS deployment (e.g., Render, Railway, Fly.io, Cloud Run):
-1. Set `DATABASE_URL`, `APP_ENV=production`, and `CORS_ORIGINS` in the platform's environment variables.
-2. Run `alembic upgrade head` as a release/pre-deploy command.
-3. Start with `uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1`.
-
-## 9. Security Notes
-
-- Never commit `.env` or real database credentials to GitHub (`.env` is in `.gitignore`).
-- All database queries use SQLAlchemy parameterized ORM statements.
-- Internal stack traces are logged server-side and never returned in public API responses.
+- **Build Command**: `pip install -r requirements.txt`
+- **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1`
+- **Health Check Path**: `/health`
+- **Environment Variables**: `APP_ENV=production`, `LOG_LEVEL=INFO` (no `DATABASE_URL` needed)
