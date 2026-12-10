@@ -402,13 +402,14 @@ def _mask_parens_and_lists(text: str) -> tuple[str, list[str]]:
     # 2. Mask comma-separated quoted/enum/numeric list values following list operators
     # Note: do NOT allow ", and <lowercase word>" to be swallowed as a list element.
     elem_pat = r"(?:__STR_\d+__|\"[^\"]*\"|-?\d+|true|false|[A-Z0-9_+-]{2,})"
+    empty_list_pat = r"an\s+empty\s+list\s+of\s+values(?:\s*,\s*which\s+is\s+(?:never|always)\s+(?:true|false))?"
     list_pat = (
         r"(?:is\s+(?:one|none)\s+of(?:\s+these)?(?::|\s+)|"
         r"contains\s+any\s+of\s+these,\s+ignoring\s+case:\s*)"
-        + elem_pat
+        + r"(?:" + empty_list_pat + r"|" + elem_pat
         + r"(?:\s*,\s*(?:(?:or|and)\s+)?"
         + elem_pat
-        + r")*"
+        + r")*)"
     )
     masked = re.sub(list_pat, _save, masked)
     return masked, saved

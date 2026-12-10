@@ -226,3 +226,30 @@ def test_all_nine_parser_bug_fixes():
             {"fact": "event.customer.segment", "op": "eq", "value": "ELDERLY"},
         ]
     }
+
+
+def test_empty_lists_and_nested_not_all_any():
+    rs = compile_ruleset(
+        {
+            "version": "EMPTY-1",
+            "default": {"decision": "APPROVE", "reason": "NONE"},
+            "rules": [
+                {
+                    "id": "R-EMPTY",
+                    "priority": 1,
+                    "enabled": True,
+                    "text": (
+                        "If the transfer rail is one of an empty list of values, which is never true, "
+                        "and it is not the case that the amount is less than 1000, "
+                        "then hold it as mule activity, and keep checking the rest."
+                    ),
+                }
+            ],
+        }
+    )
+    assert rs.rules[0].when == {
+        "all": [
+            {"fact": "event.rail", "op": "in", "value": []},
+            {"not": {"fact": "event.amount", "op": "lt", "value": 1000}},
+        ]
+    }
