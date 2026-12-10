@@ -122,52 +122,59 @@ EVENT_FIELDS: set[str] = {
 ALL_GRADED_FACTS: set[str] = BUILTIN_FACTS | FEATURE_KEYWORDS
 
 
+def _has_num(text: str, n: int) -> bool:
+    """Return True if integer n appears as a standalone token in text."""
+    return bool(re.search(rf"\b{n}\b", text))
+
+
+def _extract_window_minutes(text: str) -> int | None:
+    m = re.search(r"\b(\d+)\s*minutes?\b", text)
+    return int(m.group(1)) if m else None
+
+
 def map_phrase_to_fact(phrase: str) -> str | None:
     """Map a normalized lowercase English phrase (without quotes) to an official fact keyword."""
     p = re.sub(r"\s+", " ", phrase.lower().strip())
+    win = _extract_window_minutes(p)
 
-    # --- Parameterized features ---
-    m = re.search(
-        r"failed (?:to log in|logins?).*?\b(\d+)\s*minutes?\b",
-        p,
-    )
-    if m:
-        w = int(m.group(1))
-        if w == 25:
-            return "f.failed_25m"
-        if w in {20, 30, 45, 60}:
-            return f"f.failed_logins_{w}m"
-        return f"__unknown__.failed_logins_{w}m"
+    # --- Failed logins ---
+    if "failed" in p and ("login" in p or "log in" in p):
+        if "same device" in p and win == 30:
+            return "f.dev_fail_30m"
+        if win is not None:
+            if win == 25:
+                return "f.failed_25m"
+            if win in {20, 30, 45, 60}:
+                return f"f.failed_logins_{win}m"
+            return f"__unknown__.failed_logins_{win}m"
 
-    if "failed" in p and "login" in p and "same device" in p and "30" in p:
-        return "f.dev_fail_30m"
-
-    # Outgoing payment counts / sums
+    # --- Outgoing payment counts / sums / mins_since_out ---
     if (
         "outgoing payment" in p
         or "transfers, mfs cash-outs, card payments or bill payments" in p
         or "transfer, mfs cash-out, card payment or bill payment" in p
     ):
-        m_min = re.search(r"\b(\d+)\s*minutes?\b", p)
         if "sum" in p or "total amount" in p or "total" in p:
-            if m_min:
-                w = int(m_min.group(1))
-                if w == 30 and ("including this" in p or "this event also counts" in p or "current event" in p):
+            if win is not None:
+                if win == 30 and (
+                    "including this" in p
+                    or "this event also counts" in p
+                    or "current event" in p
+                ):
                     return "f.out_sum_30m_inc"
-                if w in {15, 30, 60, 90}:
-                    return f"f.out_sum_{w}m"
-                return f"__unknown__.out_sum_{w}m"
-        elif "minutes" in p and ("since" in p or "passed" in p or "latest" in p):
+                if win in {15, 30, 60, 90}:
+                    return f"f.out_sum_{win}m"
+                return f"__unknown__.out_sum_{win}m"
+        elif any(k in p for k in ("since", "passed", "elapsed", "ago", "latest")) and win is None:
             return "f.mins_since_out"
-        elif m_min:
-            w = int(m_min.group(1))
-            if w == 60:
+        elif win is not None:
+            if win == 60:
                 return "f.out_cnt_60m"
-            if w in {10, 15, 20, 25, 30}:
-                return f"f.out_count_{w}m"
-            return f"__unknown__.out_count_{w}m"
+            if win in {10, 15, 20, 25, 30}:
+                return f"f.out_count_{win}m"
+            return f"__unknown__.out_count_{win}m"
 
-    # Minutes since events
+    # --- "Minutes since" features (do NOT require literal word "minutes", as value parser may strip "30 minutes") ---
     if "sim" in p and ("swap" in p or "swapped" in p):
         return "f.mins_since_sim_swap"
     if "device" in p and ("change" in p or "changed" in p or "moved" in p):
@@ -178,88 +185,124 @@ def map_phrase_to_fact(phrase: str) -> str | None:
         if "method" in p or "how" in p:
             return "f.last_reset_method"
         return "f.mins_since_reset"
-    if "minutes" in p and ("since" in p or "ago" in p or "passed" in p):
-        if "failed" in p and "login" in p:
-            return "f.mins_since_fail"
-        if "login" in p or "logged in" in p:
-            return "f.mins_since_login"
+
+    has_time_ref = any(
+        k in p for k in ("minutes", "since", "ago", "passed", "elapsed")
+    )
+    if has_time_ref:
         if "beneficiary" in p or ("added" in p and "payee" in p):
             return "counterparty.mins_since_beneficiary_add"
+        if "failed" in p and ("login" in p or "log in" in p):
+            return "f.mins_since_fail"
+        if "login" in p or "logged in" in p or "log in" in p:
+            return "f.mins_since_login"
+        if "outgoing" in p:
+            return "f.mins_since_out"
 
-    # Built-in facts
+    # --- Built-in facts ---
     if "confirmed" in p and ("fraud" in p or "fraudster" in p):
         return "counterparty.confirmed_fraud"
-    if ("never paid" in p or "payee is new" in p or "new payee" in p) and "amount" not in p and "sum" not in p:
+    if (
+        ("never paid" in p or "payee is new" in p or "new payee" in p)
+        and "amount" not in p
+        and "sum" not in p
+    ):
         return "counterparty.is_new"
-    if "first paid" in p and "days" in p:
+    if "first paid" in p and ("days" in p or "ago" in p):
         return "counterparty.first_seen_days"
-    if "available balance" in p or "could still spend" in p or ("account" in p and "balance" in p):
+    if (
+        "available balance" in p
+        or "could still spend" in p
+        or ("account" in p and "balance" in p)
+    ):
         return "account.balance"
     if "dhaka" in p and "hour" in p:
         return "txn.hour"
-    if "home" in p and ("city" in p or "district" in p or "geo" in p or "location" in p):
-        if "customer" in p and ("usual" in p or "home" in p) and "whether" not in p and "same as" not in p and "matches" not in p:
+    if "home" in p and (
+        "city" in p or "district" in p or "geo" in p or "location" in p
+    ):
+        if (
+            "customer" in p
+            and ("usual" in p or "home" in p)
+            and "whether" not in p
+            and "same as" not in p
+            and "matches" not in p
+        ):
             return "event.customer.home_geo"
         return "txn.geo_is_home"
     if "percent" in p or "%" in p or "monthly outgoing" in p:
-        if "average monthly outgoing" in p and "percent" not in p and "%" not in p:
+        if (
+            "average monthly outgoing" in p
+            and "percent" not in p
+            and "%" not in p
+        ):
             return "event.customer.avg_monthly_out"
         return "txn.amount_pct_of_monthly_avg"
 
-    # Other features
-    if "different" in p and "agent" in p and "90" in p:
+    # --- Other features (exact numeric boundary matching via _has_num / win) ---
+    if "different" in p and "agent" in p and _has_num(p, 90):
         return "f.agents_90m"
-    if "bill payment" in p and "20" in p:
+    if "bill payment" in p and _has_num(p, 20):
         return "f.bills_20m"
     if "card payment" in p:
-        if ("largest" in p or "max" in p) and "120" in p:
+        if ("largest" in p or "max" in p) and _has_num(p, 120):
             return "f.card_max_120m"
-        if ("largest" in p or "max" in p) and "30" in p:
+        if ("largest" in p or "max" in p) and _has_num(p, 30):
             return "f.card_max_30m"
-        if "100" in p and "10" in p:
+        if _has_num(p, 100) and _has_num(p, 10):
             return "f.small_card_10m"
-        if "5" in p:
+        if win == 5 or _has_num(p, 5):
             return "f.card_cnt_5m"
-        if "10" in p:
+        if win == 10 or _has_num(p, 10):
             return "f.card_count_10m"
-        if "15" in p:
+        if win == 15 or _has_num(p, 15):
             return "f.card_txn_15m"
-        if "30" in p:
+        if win == 30 or _has_num(p, 30):
             return "f.card_30m"
     if "mfs cash-out" in p or "cash-out" in p:
-        if ("largest" in p or "max" in p) and "45" in p:
+        if ("largest" in p or "max" in p) and _has_num(p, 45):
             return "f.cash_max_45m"
-        if "60" in p:
+        if _has_num(p, 60):
             return "f.cash_count_60m"
-        if "10" in p:
+        if _has_num(p, 10):
             return "f.cashouts_10m"
-    if ("different" in p or "distinct" in p) and ("sender" in p or "payer" in p or "account" in p) and "payee" in p:
-        if "15" in p:
+    if (
+        ("different" in p or "distinct" in p)
+        and ("sender" in p or "payer" in p or "account" in p)
+        and "payee" in p
+    ):
+        if _has_num(p, 15):
             return "f.senders_15m"
-        if "30" in p:
+        if _has_num(p, 30):
             return "f.cp_senders_30m"
-        if "60" in p:
+        if _has_num(p, 60):
             if "payer" in p:
                 return "f.payers_60m"
             return "f.senders_to_cp_60m"
-    if "different" in p and "customer" in p and "device" in p and "60" in p:
+    if "different" in p and "customer" in p and "device" in p and _has_num(p, 60):
         return "f.dev_people_60m"
-    if "different" in p and "device" in p and "60" in p:
+    if "different" in p and "device" in p and _has_num(p, 60):
         return "f.devices_60m"
-    if "same device" in p and "10000" in p and "60" in p:
+    if "same device" in p and _has_num(p, 10000) and _has_num(p, 60):
         return "f.dev_big_60m"
-    if ("sum" in p or "total" in p) and "60" in p and "customer" in p:
+    if ("sum" in p or "total" in p) and _has_num(p, 60) and "customer" in p:
         return "f.cust_amt_60m"
-    if ("sum" in p or "total" in p) and "90" in p and ("new" in p or "never paid" in p):
+    if ("sum" in p or "total" in p) and _has_num(p, 90) and ("new" in p or "never paid" in p):
         return "f.out_new_sum_90m"
-    if ("largest" in p or "max" in p) and "transfer" in p and "60" in p:
+    if ("largest" in p or "max" in p) and "transfer" in p and _has_num(p, 60):
         return "f.tr_max_60m"
     if "last" in p and "memo" in p:
         if "cash-out" in p or "outgoing" in p:
             return "f.last_out_memo"
         return "f.last_memo"
 
-    # Event fields
+    # --- Event fields (check account_age_days BEFORE age_band!) ---
+    if "account age" in p or "days since the account was opened" in p:
+        return "event.customer.account_age_days"
+    if "last active" in p or "inactive" in p:
+        return "event.customer.last_active_days"
+    if re.search(r"\bage\s*band\b|\bcustomer'?s?\s+age\b|\baged\b", p):
+        return "event.customer.age_band"
     if "memo" in p:
         return "event.memo"
     if "amount" in p:
@@ -282,12 +325,6 @@ def map_phrase_to_fact(phrase: str) -> str | None:
         return "event.source"
     if "segment" in p:
         return "event.customer.segment"
-    if "age" in p:
-        return "event.customer.age_band"
-    if "account age" in p or "days since the account was opened" in p:
-        return "event.customer.account_age_days"
-    if "last active" in p or "inactive" in p:
-        return "event.customer.last_active_days"
     if "payee" in p and "bank" in p:
         return "event.counterparty.bank"
     if "payee" in p and "name" in p:
@@ -304,5 +341,7 @@ def map_phrase_to_fact(phrase: str) -> str | None:
         return "event.geo"
     if "event type" in p:
         return "event.type"
+    if "login" in p and ("succeeded" in p or "worked" in p or "success" in p):
+        return "event.success"
 
     return None

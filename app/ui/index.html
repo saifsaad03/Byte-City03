@@ -11,7 +11,7 @@
     <div class="container topbar-inner">
       <div>
         <h1>BYTE CITY | NIGHT WATCH</h1>
-        <p class="subtitle">API Testing Console (Organizer &amp; Judge Tool)</p>
+        <p class="subtitle">API Testing Console (Generic JSON Request Editor)</p>
       </div>
       <span id="global-status-pill" class="pill pill-neutral">Not Checked</span>
     </div>
@@ -41,63 +41,39 @@
       </div>
     </section>
 
-    <!-- Section B: Event Testing -->
+    <!-- Section B: Full JSON-Based Request Editor -->
     <section class="card" id="section-event">
-      <h2>B. Single Event Testing (<code>POST /decide</code>)</h2>
-      <div class="row">
-        <div class="field">
-          <label for="ev-session-id">Session ID</label>
-          <input type="text" id="ev-session-id" value="S-TEST-01" />
-        </div>
-        <div class="field">
-          <label for="ev-seq">Sequence (<code>seq</code>)</label>
-          <input type="number" id="ev-seq" value="1" min="1" />
-        </div>
-        <div class="field grow">
-          <label for="ev-type">Event Type</label>
-          <select id="ev-type">
-            <option value="SESSION_START">SESSION_START</option>
-            <option value="SALARY_CREDIT">SALARY_CREDIT</option>
-            <option value="REMITTANCE_IN">REMITTANCE_IN</option>
-            <option value="TRANSFER">TRANSFER</option>
-            <option value="CARD_TXN">CARD_TXN</option>
-            <option value="BILL_PAY">BILL_PAY</option>
-            <option value="MFS_CASHOUT">MFS_CASHOUT</option>
-            <option value="LOGIN">LOGIN</option>
-            <option value="SIM_SWAP">SIM_SWAP</option>
-            <option value="DEVICE_CHANGE">DEVICE_CHANGE</option>
-            <option value="PASSWORD_RESET">PASSWORD_RESET</option>
-            <option value="BENEFICIARY_ADD">BENEFICIARY_ADD</option>
-            <option value="RULES_UPDATE">RULES_UPDATE</option>
-            <option value="ANALYST_VERDICT">ANALYST_VERDICT</option>
-            <option value="SESSION_END">SESSION_END</option>
-          </select>
-        </div>
-        <div class="field grow">
-          <label for="ev-preset">Load Official Preset</label>
-          <select id="ev-preset">
-            <option value="">-- Select Preset --</option>
-            <option value="SESSION_START">SESSION_START</option>
-            <option value="SALARY_CREDIT">SALARY_CREDIT</option>
-            <option value="CARD_TXN">CARD_TXN</option>
-            <option value="TRANSFER">TRANSFER</option>
-            <option value="RULES_UPDATE">RULES_UPDATE</option>
-            <option value="ANALYST_VERDICT">ANALYST_VERDICT</option>
-            <option value="SESSION_END">SESSION_END</option>
-          </select>
-        </div>
+      <h2>B. Full JSON Request Editor (<code>POST /decide</code>)</h2>
+      <p class="muted">
+        Paste or edit any complete official event JSON payload (<code>SESSION_START</code>, <code>RULES_UPDATE</code>, <code>TRANSFER</code>, <code>CARD_TXN</code>, <code>MFS_CASHOUT</code>, <code>BILL_PAY</code>, <code>SALARY_CREDIT</code>, <code>REMITTANCE_IN</code>, <code>LOGIN</code>, <code>SIM_SWAP</code>, <code>DEVICE_CHANGE</code>, <code>PASSWORD_RESET</code>, <code>BENEFICIARY_ADD</code>, <code>ANALYST_VERDICT</code>, <code>SESSION_END</code>). Your exact JSON is sent unmodified.
+      </p>
+
+      <div class="template-bar">
+        <span class="muted">Optional templates:</span>
+        <button class="btn btn-sm btn-secondary tpl-btn" data-tpl="SESSION_START" type="button">SESSION_START</button>
+        <button class="btn btn-sm btn-secondary tpl-btn" data-tpl="RULES_UPDATE" type="button">RULES_UPDATE</button>
+        <button class="btn btn-sm btn-secondary tpl-btn" data-tpl="TRANSFER" type="button">TRANSFER</button>
+        <button class="btn btn-sm btn-secondary tpl-btn" data-tpl="ANALYST_VERDICT" type="button">ANALYST_VERDICT</button>
+        <button class="btn btn-sm btn-secondary tpl-btn" data-tpl="SESSION_END" type="button">SESSION_END</button>
       </div>
 
       <div class="field">
-        <label for="ev-json">Request JSON Payload</label>
-        <textarea id="ev-json" rows="12" spellcheck="false"></textarea>
+        <label for="ev-json">Complete Request JSON Payload</label>
+        <textarea
+          id="ev-json"
+          rows="18"
+          spellcheck="false"
+          placeholder='{"session_id": "S-001", "seq": 1, "type": "SESSION_START", ...}'
+        ></textarea>
       </div>
 
-      <div id="ev-error-banner" class="alert hidden"></div>
+      <div id="ev-status-banner" class="alert hidden"></div>
 
       <div class="actions-inline">
-        <button id="btn-send-event" class="btn btn-primary" type="button">Send Event</button>
-        <button id="btn-reset-event" class="btn btn-secondary" type="button">Reset Editor</button>
+        <button id="btn-send-event" class="btn btn-primary" type="button">Send Request</button>
+        <button id="btn-validate-json" class="btn btn-secondary" type="button">Validate JSON</button>
+        <button id="btn-format-json" class="btn btn-secondary" type="button">Format JSON</button>
+        <button id="btn-clear-editor" class="btn btn-secondary" type="button">Clear Editor</button>
       </div>
 
       <div class="meta-grid">
@@ -122,7 +98,7 @@
     <section class="card" id="section-night0">
       <h2>C. Sequential Night Simulator (Official Night 0)</h2>
       <p class="muted">
-        Loads <code>Night_Watch_Night_0.json</code> (Night <code>P-03</code>, session <code>S-014</code>) and sends each delivery through <code>POST /decide</code>.
+        Optional runner for <code>Night_Watch_Night_0.json</code> (Night <code>P-03</code>, session <code>S-014</code>) through <code>POST /decide</code>.
       </p>
       <div class="actions-inline">
         <button id="btn-load-night0" class="btn btn-primary" type="button">Load Night 0</button>
@@ -198,6 +174,7 @@
       <ul>
         <li><strong><code>GET /health</code></strong> — Returns HTTP <code>200</code> with <code>{"status":"ok"}</code>.</li>
         <li><strong><code>POST /decide</code></strong> — Accepts one event JSON object (envelope: <code>session_id</code>, <code>seq</code>, <code>type</code>, <code>ts</code>, <code>received_at</code> + type-specific fields) and returns HTTP <code>200</code> decision JSON, or HTTP <code>400</code>/<code>409</code>/<code>422</code> <code>{"error":"&lt;CODE&gt;"}</code>.</li>
+        <li><strong>Multiline rules in <code>RULES_UPDATE</code></strong> — Use <code>\n</code> inside JSON strings for line breaks so the payload remains valid JSON.</li>
       </ul>
       <div class="split-2">
         <div class="code-wrap">

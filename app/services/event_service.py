@@ -212,7 +212,9 @@ async def handle_decide(
                         .order_by(EventModel.seq.asc())
                     )
                     history = [e.payload for e in hist_res.scalars().all()]
-                    ruleset = await load_active_ruleset(db, session_id)
+                    ruleset = await load_active_ruleset(
+                        db, session_id, sess.active_ruleset_version
+                    )
                     body = await process_money_event(
                         db=db,
                         session_id=session_id,

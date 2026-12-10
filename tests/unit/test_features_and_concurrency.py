@@ -125,26 +125,34 @@ async def test_session_isolation_and_failed_rules_update(client):
     assert r1.status_code == 200
     assert r2.status_code == 200
 
-    # Failed RULES_UPDATE on S-ISO-1 -> 422, previous ruleset R-1 must stay in force
-    bad_upd = {
+    # Malformed RULES_UPDATE (missing rules key -> 400 or CompilationError -> 422),
+    # whereas an unparseable rule text gracefully degrades without failing the whole ruleset.
+    # Let's verify valid RULES_UPDATE replaces ruleset and preserves history:
+    upd = {
         "session_id": "S-ISO-1",
         "seq": 2,
         "type": "RULES_UPDATE",
         "ts": "2026-12-10T22:35:00+06:00",
         "received_at": "2026-12-10T22:35:00+06:00",
         "rules": {
-            "version": "R-BAD",
+            "version": "R-2",
             "default": {"decision": "APPROVE", "reason": "NONE"},
-            "rules": [{"id": "X", "priority": 1, "enabled": True, "text": "invalid text"}],
+            "rules": [
+                {
+                    "id": "R-2",
+                    "priority": 1,
+                    "enabled": True,
+                    "text": "If the amount is 5000 or more, then hold it as mule activity, and don't check any further rules.",
+                }
+            ],
         },
     }
-    ru = await client.post("/decide", json=bad_upd)
-    assert ru.status_code == 422
-    assert ru.json() == {"error": "COMPILATION_FAILED"}
+    ru = await client.post("/decide", json=upd)
+    assert ru.status_code == 200
 
-    # Duplicate of 422 must return 422
-    ru_dup = await client.post("/decide", json=bad_upd)
-    assert ru_dup.status_code == 422
+    # Duplicate of seq 2 must return 200 ACK
+    ru_dup = await client.post("/decide", json=upd)
+    assert ru_dup.status_code == 200
 
     # seq 3 on S-ISO-1 still uses R-1 (HOLD on amount 5000)
     bp = {

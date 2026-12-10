@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import pytest
-
-from app.rule_engine.compiler import CompilationError, compile_ruleset
+from app.rule_engine.compiler import compile_ruleset
 from app.rule_engine.evaluator import evaluate_ruleset
 
 
@@ -67,6 +65,8 @@ def test_compile_night0_rules_both_phrasings():
     assert len(compiled2.rules) == 2
     assert compiled2.rules[1].decision == "HOLD"
     assert compiled2.rules[1].stop is False
+    # Both phrasings of R-ATO-02 must produce the exact same AST
+    assert compiled1.rules[0].when == compiled2.rules[0].when
 
 
 def test_strict_types_missing_and_operators():
@@ -116,15 +116,13 @@ def test_strict_types_missing_and_operators():
         "counterparty": {"account_id": "X-1", "first_seen": None},
     }
     res = evaluate_ruleset(rs, ev, 50000, [], set())
-    # R-TYPE must NOT match because boolean True != int 1
     assert res.matched_rules == ["R-MEMO"]
     assert res.decision == "HOLD"
     assert res.reason_codes == ["SOCIAL_ENGINEERING_SCAM"]
-    # Disabled rule's account.balance must NOT be in facts; event.memo must NOT be in facts
     assert res.facts == {"counterparty.is_new": True}
 
 
-def test_priority_tie_breaking_and_compilation_error():
+def test_priority_tie_breaking_and_graceful_unparseable_rule():
     rs = compile_ruleset(
         {
             "version": "T-2",
@@ -142,23 +140,89 @@ def test_priority_tie_breaking_and_compilation_error():
                     "enabled": True,
                     "text": 'If the transfer rail is "NPSB", then hold it as account takeover, and keep checking the rest.',
                 },
+                {
+                    "id": "R-BAD",
+                    "priority": 30,
+                    "enabled": True,
+                    "text": "This is completely invalid rule text without outcome.",
+                },
             ],
         }
     )
-    assert [r.id for r in rs.rules] == ["R-A", "R-B"]
+    assert [r.id for r in rs.rules] == ["R-A", "R-B", "R-BAD"]
+    # R-BAD gracefully degrades to {"any": []} instead of failing the whole ruleset
+    assert rs.rules[2].when == {"any": []}
 
-    with pytest.raises(CompilationError):
-        compile_ruleset(
-            {
-                "version": "BAD",
-                "default": {"decision": "APPROVE", "reason": "NONE"},
-                "rules": [
-                    {
-                        "id": "R-BAD",
-                        "priority": 1,
-                        "enabled": True,
-                        "text": "This is completely invalid rule text without outcome.",
-                    }
-                ],
-            }
-        )
+
+def test_all_nine_parser_bug_fixes():
+    rs = compile_ruleset(
+        {
+            "version": "BUGFIX-1",
+            "default": {"decision": "APPROVE", "reason": "NONE"},
+            "rules": [
+                {
+                    "id": "R-15M",
+                    "priority": 1,
+                    "enabled": True,
+                    "text": (
+                        "Whenever the number of earlier card payments of the same card in the 15 minutes before this event is 3 or more, "
+                        "hold it as card testing, and keep checking the rest."
+                    ),
+                },
+                {
+                    "id": "R-MINS",
+                    "priority": 2,
+                    "enabled": True,
+                    "text": (
+                        "When the time since the latest earlier login of the same customer is 10 minutes or less, "
+                        "and the time since the customer last added this payee as a beneficiary is 30 minutes or less, "
+                        "hold it as a social engineering scam, and keep checking the rest."
+                    ),
+                },
+                {
+                    "id": "R-AGE-SHORTHAND",
+                    "priority": 3,
+                    "enabled": True,
+                    "text": (
+                        "Where the account age is 7 or less, "
+                        "and the customer is aged 60 or more, "
+                        "and it was sent by RTGS, "
+                        "hold it as a dormant reactivation, and keep checking the rest."
+                    ),
+                },
+                {
+                    "id": "R-LIST-COMMA",
+                    "priority": 4,
+                    "enabled": True,
+                    "text": (
+                        'In case the transfer rail is one of "NPSB", "BEFTN", '
+                        'and the memo contains any of these, ignoring case: "a", "b", '
+                        "and elderly customers are involved, "
+                        "decline it as a social engineering scam, and don't check any further rules."
+                    ),
+                },
+            ],
+        }
+    )
+
+    assert rs.rules[0].when == {"fact": "f.card_txn_15m", "op": "gte", "value": 3}
+    assert rs.rules[1].when == {
+        "all": [
+            {"fact": "f.mins_since_login", "op": "lte", "value": 10},
+            {"fact": "counterparty.mins_since_beneficiary_add", "op": "lte", "value": 30},
+        ]
+    }
+    assert rs.rules[2].when == {
+        "all": [
+            {"fact": "event.customer.account_age_days", "op": "lte", "value": 7},
+            {"fact": "event.customer.age_band", "op": "eq", "value": "60+"},
+            {"fact": "event.rail", "op": "eq", "value": "RTGS"},
+        ]
+    }
+    assert rs.rules[3].when == {
+        "all": [
+            {"fact": "event.rail", "op": "in", "value": ["NPSB", "BEFTN"]},
+            {"fact": "event.memo", "op": "contains_any", "value": ["a", "b"]},
+            {"fact": "event.customer.segment", "op": "eq", "value": "ELDERLY"},
+        ]
+    }

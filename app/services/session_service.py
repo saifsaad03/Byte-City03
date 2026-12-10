@@ -9,6 +9,9 @@ from app.models.database import CompiledRuleModel, RulesetModel, SessionModel
 from app.rule_engine.compiler import CompiledRule, CompiledRuleset, compile_ruleset
 
 
+_RULESET_CACHE: dict[tuple[str, str], CompiledRuleset] = {}
+
+
 async def save_compiled_ruleset(
     db: AsyncSession,
     session_id: str,
@@ -17,6 +20,7 @@ async def save_compiled_ruleset(
 ) -> CompiledRuleset:
     """Compile and persist a ruleset, deactivating any previous active ruleset."""
     compiled = compile_ruleset(raw_ruleset)
+    _RULESET_CACHE[(session_id, compiled.version)] = compiled
 
     await db.execute(
         update(RulesetModel)
@@ -64,8 +68,13 @@ async def save_compiled_ruleset(
     return compiled
 
 
-async def load_active_ruleset(db: AsyncSession, session_id: str) -> CompiledRuleset | None:
-    """Load the currently active CompiledRuleset for a session."""
+async def load_active_ruleset(
+    db: AsyncSession, session_id: str, version: str | None = None
+) -> CompiledRuleset | None:
+    """Load the currently active CompiledRuleset for a session (using read-through cache)."""
+    if version is not None and (session_id, version) in _RULESET_CACHE:
+        return _RULESET_CACHE[(session_id, version)]
+
     res = await db.execute(
         select(RulesetModel).where(
             RulesetModel.session_id == session_id, RulesetModel.is_active.is_(True)

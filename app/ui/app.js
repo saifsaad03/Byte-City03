@@ -9,14 +9,12 @@
   const connTime = document.getElementById("conn-time");
   const connOutput = document.getElementById("conn-output");
 
-  const evSessionId = document.getElementById("ev-session-id");
-  const evSeq = document.getElementById("ev-seq");
-  const evType = document.getElementById("ev-type");
-  const evPreset = document.getElementById("ev-preset");
   const evJson = document.getElementById("ev-json");
-  const evErrorBanner = document.getElementById("ev-error-banner");
+  const evStatusBanner = document.getElementById("ev-status-banner");
   const btnSendEvent = document.getElementById("btn-send-event");
-  const btnResetEvent = document.getElementById("btn-reset-event");
+  const btnValidateJson = document.getElementById("btn-validate-json");
+  const btnFormatJson = document.getElementById("btn-format-json");
+  const btnClearEditor = document.getElementById("btn-clear-editor");
   const evRespStatus = document.getElementById("ev-resp-status");
   const evRespDuration = document.getElementById("ev-resp-duration");
   const evRespState = document.getElementById("ev-resp-state");
@@ -46,144 +44,171 @@
     return baseUrlInput.value.trim().replace(/\/+$/, "");
   }
 
-  function nowTs() {
-    return "2026-12-10T22:30:00+06:00";
+  function showBanner(message, isOk) {
+    evStatusBanner.textContent = message;
+    evStatusBanner.className = isOk ? "alert alert-ok" : "alert";
   }
 
-  function makePreset(kind) {
-    const sid = evSessionId.value.trim() || "S-TEST-01";
-    const seq = parseInt(evSeq.value, 10) || 1;
-    const customer = {
-      id: "C-113",
-      segment: "SALARIED",
-      age_band: "26-35",
-      account_age_days: 1460,
-      last_active_days: 1,
-      avg_monthly_out: 30000,
-      home_geo: "Rajshahi",
-    };
+  function hideBanner() {
+    evStatusBanner.className = "alert hidden";
+    evStatusBanner.textContent = "";
+  }
 
-    const presets = {
-      SESSION_START: {
-        session_id: sid,
-        seq: 1,
-        type: "SESSION_START",
-        ts: "2026-12-10T22:30:00+06:00",
-        received_at: "2026-12-10T22:30:00+06:00",
-        config: {
-          night_start: "2026-12-10T22:30:00+06:00",
-          night_end: "2026-12-11T04:00:00+06:00",
-          hold_capacity_per_hour: 5,
-          gap_timeout_ms: 1500,
-          accounts: [{ account_id: "A-113", customer_id: "C-113", balance: 80000 }],
-          rules: {
-            version: "R-1",
-            default: { decision: "APPROVE", reason: "NONE" },
-            rules: [],
-          },
-        },
-      },
-      SALARY_CREDIT: {
-        session_id: sid,
-        seq: seq,
-        type: "SALARY_CREDIT",
-        ts: nowTs(),
-        received_at: nowTs(),
-        customer,
-        account_id: "A-113",
-        amount: 25000,
-        source: "Acme Corp",
-      },
-      CARD_TXN: {
-        session_id: sid,
-        seq: seq,
-        type: "CARD_TXN",
-        ts: nowTs(),
-        received_at: nowTs(),
-        customer,
-        account_id: "A-113",
-        amount: 2500,
-        card_id: "CARD-01",
-        merchant: { id: "M-10", category: "GROCERY", country: "BD" },
-        entry_mode: "POS",
-      },
-      TRANSFER: {
-        session_id: sid,
-        seq: seq,
-        type: "TRANSFER",
-        ts: "2026-12-10T23:20:00+06:00",
-        received_at: "2026-12-10T23:20:03+06:00",
-        customer,
-        account_id: "A-113",
-        amount: 15000,
-        rail: "NPSB",
-        device_id: "D-ff02",
-        geo: "Dhaka",
-        counterparty: {
-          account_id: "X-771",
-          bank: "Eastern Bank",
-          name: "Rakib Traders",
-          first_seen: null,
-        },
-        memo: "invest bonus",
-      },
-      RULES_UPDATE: {
-        session_id: sid,
-        seq: seq,
-        type: "RULES_UPDATE",
-        ts: "2026-12-10T23:10:00+06:00",
-        received_at: "2026-12-10T23:10:00+06:00",
+  function getLineColFromError(text, err) {
+    const msg = err.message || "Invalid JSON";
+    // V8/Chrome: "... at line 4 column 12 ..." or "... at position 42 ..."
+    const lcMatch = msg.match(/line\s+(\d+)\s+column\s+(\d+)/i);
+    if (lcMatch) {
+      return { line: Number(lcMatch[1]), col: Number(lcMatch[2]), message: msg };
+    }
+    const posMatch = msg.match(/position\s+(\d+)/i);
+    if (posMatch) {
+      const pos = Math.min(Number(posMatch[1]), text.length);
+      const before = text.slice(0, pos);
+      const lines = before.split("\n");
+      return { line: lines.length, col: lines[lines.length - 1].length + 1, message: msg };
+    }
+    return { line: null, col: null, message: msg };
+  }
+
+  function parseEditorJson() {
+    const raw = evJson.value;
+    if (!raw.trim()) {
+      return { ok: false, errorText: "Editor is empty. Paste a complete JSON event object." };
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return { ok: false, errorText: "Root JSON value must be a JSON object {...}." };
+      }
+      return { ok: true, raw, parsed };
+    } catch (err) {
+      const loc = getLineColFromError(raw, err);
+      const where = loc.line ? ` (Line ${loc.line}, Column ${loc.col})` : "";
+      const tip = /control character|unterminated string/i.test(loc.message)
+        ? " — Tip: Use \\n for line breaks inside JSON strings."
+        : "";
+      return { ok: false, errorText: `Invalid JSON${where}: ${loc.message}${tip}` };
+    }
+  }
+
+  const OPTIONAL_TEMPLATES = {
+    SESSION_START: {
+      session_id: "S-CUSTOM-01",
+      seq: 1,
+      type: "SESSION_START",
+      ts: "2026-12-10T22:30:00+06:00",
+      received_at: "2026-12-10T22:30:00+06:00",
+      config: {
+        night_start: "2026-12-10T22:30:00+06:00",
+        night_end: "2026-12-11T04:00:00+06:00",
+        hold_capacity_per_hour: 5,
+        gap_timeout_ms: 1500,
+        accounts: [{ account_id: "A-113", customer_id: "C-113", balance: 80000 }],
         rules: {
-          version: "R-2",
+          version: "R-1",
           default: { decision: "APPROVE", reason: "NONE" },
-          rules: [
-            {
-              id: "R-ATO-03",
-              priority: 20,
-              enabled: true,
-              text: "If the customer has failed to log in 2 or more times in the 45 minutes before this event, and their SIM was swapped 60 minutes ago or less, hold it for the analysts as an account takeover, and keep checking the rest.",
-            },
-          ],
+          rules: [],
         },
       },
-      ANALYST_VERDICT: {
-        session_id: sid,
-        seq: seq,
-        type: "ANALYST_VERDICT",
-        ts: "2026-12-10T23:25:00+06:00",
-        received_at: "2026-12-10T23:25:00+06:00",
-        ref_seq: 6,
-        verdict: "FRAUD",
+    },
+    RULES_UPDATE: {
+      session_id: "S-CUSTOM-01",
+      seq: 2,
+      type: "RULES_UPDATE",
+      ts: "2026-12-10T23:10:00+06:00",
+      received_at: "2026-12-10T23:10:00+06:00",
+      rules: {
+        version: "R-2",
+        default: { decision: "APPROVE", reason: "NONE" },
+        rules: [
+          {
+            id: "R-ATO-03",
+            priority: 20,
+            enabled: true,
+            text: "If the customer has failed to log in 2 or more times in the 45 minutes before this event,\nand their SIM was swapped 60 minutes ago or less, hold it for the analysts as an account takeover, and keep checking the rest.",
+          },
+        ],
       },
-      SESSION_END: {
-        session_id: sid,
-        seq: seq,
-        type: "SESSION_END",
-        ts: "2026-12-10T23:30:00+06:00",
-        received_at: "2026-12-10T23:30:00+06:00",
+    },
+    TRANSFER: {
+      session_id: "S-CUSTOM-01",
+      seq: 3,
+      type: "TRANSFER",
+      ts: "2026-12-10T23:20:00+06:00",
+      received_at: "2026-12-10T23:20:03+06:00",
+      customer: {
+        id: "C-113",
+        segment: "SALARIED",
+        age_band: "26-35",
+        account_age_days: 1460,
+        last_active_days: 1,
+        avg_monthly_out: 30000,
+        home_geo: "Rajshahi",
       },
-    };
-    return presets[kind] || presets.SESSION_START;
-  }
+      account_id: "A-113",
+      amount: 15000,
+      rail: "NPSB",
+      device_id: "D-ff02",
+      geo: "Dhaka",
+      counterparty: {
+        account_id: "X-771",
+        bank: "Eastern Bank",
+        name: "Rakib Traders",
+        first_seen: null,
+      },
+      memo: "invest bonus",
+    },
+    ANALYST_VERDICT: {
+      session_id: "S-CUSTOM-01",
+      seq: 4,
+      type: "ANALYST_VERDICT",
+      ts: "2026-12-10T23:25:00+06:00",
+      received_at: "2026-12-10T23:25:00+06:00",
+      ref_seq: 3,
+      verdict: "FRAUD",
+    },
+    SESSION_END: {
+      session_id: "S-CUSTOM-01",
+      seq: 5,
+      type: "SESSION_END",
+      ts: "2026-12-10T23:30:00+06:00",
+      received_at: "2026-12-10T23:30:00+06:00",
+    },
+  };
 
-  function loadEditorPreset(kind) {
-    const obj = makePreset(kind);
-    evType.value = obj.type;
-    evSeq.value = obj.seq;
-    evJson.value = JSON.stringify(obj, null, 2);
-  }
+  document.querySelectorAll(".tpl-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.getAttribute("data-tpl");
+      if (OPTIONAL_TEMPLATES[key]) {
+        hideBanner();
+        evJson.value = JSON.stringify(OPTIONAL_TEMPLATES[key], null, 2);
+      }
+    });
+  });
 
-  loadEditorPreset("SESSION_START");
-
-  evPreset.addEventListener("change", () => {
-    if (evPreset.value) {
-      loadEditorPreset(evPreset.value);
+  btnValidateJson.addEventListener("click", () => {
+    const res = parseEditorJson();
+    if (res.ok) {
+      showBanner("Valid JSON object.", true);
+    } else {
+      showBanner(res.errorText, false);
     }
   });
 
-  btnResetEvent.addEventListener("click", () => {
-    evErrorBanner.classList.add("hidden");
-    loadEditorPreset(evType.value);
+  btnFormatJson.addEventListener("click", () => {
+    const res = parseEditorJson();
+    if (!res.ok) {
+      showBanner(res.errorText, false);
+      return;
+    }
+    evJson.value = JSON.stringify(res.parsed, null, 2);
+    showBanner("JSON formatted.", true);
+  });
+
+  btnClearEditor.addEventListener("click", () => {
+    evJson.value = "";
+    hideBanner();
   });
 
   function describeHttpError(status, data) {
@@ -283,23 +308,21 @@
   renderHistory();
 
   btnSendEvent.addEventListener("click", async () => {
-    evErrorBanner.classList.add("hidden");
-    let parsed;
-    try {
-      parsed = JSON.parse(evJson.value);
-    } catch (err) {
-      evErrorBanner.textContent = `Invalid JSON: ${err.message}`;
-      evErrorBanner.classList.remove("hidden");
+    hideBanner();
+    const check = parseEditorJson();
+    if (!check.ok) {
+      showBanner(check.errorText, false);
       return;
     }
 
-    evReqPreview.textContent = JSON.stringify(parsed, null, 2);
+    // Send the exact user-provided JSON text without modifying its contents
+    evReqPreview.textContent = check.raw;
     const url = `${getBaseUrl()}/decide`;
     try {
       const res = await fetchWithTimeout(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(parsed),
+        body: check.raw,
       });
       evRespStatus.textContent = String(res.status);
       evRespDuration.textContent = `${res.durationMs} ms`;
@@ -310,15 +333,14 @@
       } else {
         const msg = describeHttpError(res.status, res.data);
         evRespState.textContent = msg;
-        evErrorBanner.textContent = msg;
-        evErrorBanner.classList.remove("hidden");
+        showBanner(msg, false);
       }
 
       saveHistoryItem({
         time: new Date().toLocaleTimeString(),
-        session_id: parsed.session_id || "—",
-        seq: parsed.seq ?? "—",
-        type: parsed.type || "—",
+        session_id: check.parsed.session_id || "—",
+        seq: check.parsed.seq ?? "—",
+        type: check.parsed.type || "—",
         status: res.status,
         duration: res.durationMs,
         result: res.ok ? res.data.decision || "OK" : res.data?.error || `HTTP ${res.status}`,
@@ -329,12 +351,11 @@
       evRespDuration.textContent = "—";
       evRespState.textContent = msg;
       evRespPreview.textContent = msg;
-      evErrorBanner.textContent = msg;
-      evErrorBanner.classList.remove("hidden");
+      showBanner(msg, false);
     }
   });
 
-  // --- Night 0 Simulator ---
+  // --- Optional Night 0 Simulator ---
   let night0Deliveries = [];
   let night0Index = 0;
   let night0Results = [];
