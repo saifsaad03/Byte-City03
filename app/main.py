@@ -8,7 +8,6 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import router
 from app.config import get_settings
-from app.db.session import dispose_engine, get_session_factory
 
 
 def _configure_logging(level_name: str) -> None:
@@ -22,11 +21,7 @@ def _configure_logging(level_name: str) -> None:
 async def lifespan(app: FastAPI):
     settings = get_settings()
     _configure_logging(settings.log_level)
-    app.state.session_factory = get_session_factory()
-    try:
-        yield
-    finally:
-        await dispose_engine()
+    yield
 
 
 def create_app() -> FastAPI:

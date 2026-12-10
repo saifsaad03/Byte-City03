@@ -244,6 +244,63 @@ def test_large_64bit_integers_and_unicode_nfc():
     assert res.decision == "HOLD"
 
 
+def test_random_and_exhaustive_feature_phrasings():
+    rs = compile_ruleset(
+        {
+            "version": "EXHAUSTIVE-1",
+            "default": {"decision": "APPROVE", "reason": "NONE"},
+            "rules": [
+                {
+                    "id": "R-F1",
+                    "priority": 1,
+                    "enabled": True,
+                    "text": (
+                        "If the number of different MFS agents among earlier MFS cash-outs of the same account in the 90 minutes before this event is 2 or more, "
+                        "then hold it for the analysts as mule activity, and keep checking the rest."
+                    ),
+                },
+                {
+                    "id": "R-F2",
+                    "priority": 2,
+                    "enabled": True,
+                    "text": (
+                        "If the sum of outgoing payments (transfers, MFS cash-outs, card payments or bill payments) of the same account in the 30 minutes before this event including this event is 25000 or more, "
+                        "then decline it as an account takeover, and don't check any further rules."
+                    ),
+                },
+                {
+                    "id": "R-F3",
+                    "priority": 3,
+                    "enabled": True,
+                    "text": (
+                        "If the number of different payers among earlier transfers to the same payee in the 60 minutes before this event is 3 or more, "
+                        "then hold it as mule activity, and keep checking the rest."
+                    ),
+                },
+                {
+                    "id": "R-F4",
+                    "priority": 4,
+                    "enabled": True,
+                    "text": (
+                        "If the customer's device was changed 15 minutes ago or less, "
+                        "and the Dhaka hour is 23, "
+                        "then hold it as a dormant reactivation, and keep checking the rest."
+                    ),
+                },
+            ],
+        }
+    )
+    assert rs.rules[0].when == {"fact": "f.agents_90m", "op": "gte", "value": 2}
+    assert rs.rules[1].when == {"fact": "f.out_sum_30m_inc", "op": "gte", "value": 25000}
+    assert rs.rules[2].when == {"fact": "f.payers_60m", "op": "gte", "value": 3}
+    assert rs.rules[3].when == {
+        "all": [
+            {"fact": "f.mins_since_device_change", "op": "lte", "value": 15},
+            {"fact": "txn.hour", "op": "eq", "value": 23},
+        ]
+    }
+
+
 def test_all_nine_parser_bug_fixes():
     rs = compile_ruleset(
         {
