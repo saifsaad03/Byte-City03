@@ -92,97 +92,107 @@
     }
   }
 
-  const OPTIONAL_TEMPLATES = {
-    SESSION_START: {
-      session_id: "S-CUSTOM-01",
-      seq: 1,
-      type: "SESSION_START",
-      ts: "2026-12-10T22:30:00+06:00",
-      received_at: "2026-12-10T22:30:00+06:00",
-      config: {
-        night_start: "2026-12-10T22:30:00+06:00",
-        night_end: "2026-12-11T04:00:00+06:00",
-        hold_capacity_per_hour: 5,
-        gap_timeout_ms: 1500,
-        accounts: [{ account_id: "A-113", customer_id: "C-113", balance: 80000 }],
-        rules: {
-          version: "R-1",
-          default: { decision: "APPROVE", reason: "NONE" },
-          rules: [],
+  let currentTemplateSessionId = `S-UI-${Math.floor(1000 + Math.random() * 9000)}`;
+
+  function buildTemplate(key) {
+    if (key === "SESSION_START") {
+      currentTemplateSessionId = `S-UI-${Math.floor(1000 + Math.random() * 9000)}`;
+    }
+    const sid = currentTemplateSessionId;
+    const templates = {
+      SESSION_START: {
+        session_id: sid,
+        seq: 1,
+        type: "SESSION_START",
+        ts: "2026-12-10T22:30:00+06:00",
+        received_at: "2026-12-10T22:30:00+06:00",
+        config: {
+          night_start: "2026-12-10T22:30:00+06:00",
+          night_end: "2026-12-11T04:00:00+06:00",
+          hold_capacity_per_hour: 5,
+          gap_timeout_ms: 1500,
+          accounts: [{ account_id: "A-113", customer_id: "C-113", balance: 80000 }],
+          rules: {
+            version: "R-1",
+            default: { decision: "APPROVE", reason: "NONE" },
+            rules: [],
+          },
         },
       },
-    },
-    RULES_UPDATE: {
-      session_id: "S-CUSTOM-01",
-      seq: 2,
-      type: "RULES_UPDATE",
-      ts: "2026-12-10T23:10:00+06:00",
-      received_at: "2026-12-10T23:10:00+06:00",
-      rules: {
-        version: "R-2",
-        default: { decision: "APPROVE", reason: "NONE" },
-        rules: [
-          {
-            id: "R-ATO-03",
-            priority: 20,
-            enabled: true,
-            text: "If the customer has failed to log in 2 or more times in the 45 minutes before this event,\nand their SIM was swapped 60 minutes ago or less, hold it for the analysts as an account takeover, and keep checking the rest.",
-          },
-        ],
+      RULES_UPDATE: {
+        session_id: sid,
+        seq: 2,
+        type: "RULES_UPDATE",
+        ts: "2026-12-10T23:10:00+06:00",
+        received_at: "2026-12-10T23:10:00+06:00",
+        rules: {
+          version: "R-2",
+          default: { decision: "APPROVE", reason: "NONE" },
+          rules: [
+            {
+              id: "R-ATO-03",
+              priority: 20,
+              enabled: true,
+              text: "If the customer has failed to log in 2 or more times in the 45 minutes before this event,\nand their SIM was swapped 60 minutes ago or less, hold it for the analysts as an account takeover, and keep checking the rest.",
+            },
+          ],
+        },
       },
-    },
-    TRANSFER: {
-      session_id: "S-CUSTOM-01",
-      seq: 3,
-      type: "TRANSFER",
-      ts: "2026-12-10T23:20:00+06:00",
-      received_at: "2026-12-10T23:20:03+06:00",
-      customer: {
-        id: "C-113",
-        segment: "SALARIED",
-        age_band: "26-35",
-        account_age_days: 1460,
-        last_active_days: 1,
-        avg_monthly_out: 30000,
-        home_geo: "Rajshahi",
+      TRANSFER: {
+        session_id: sid,
+        seq: 3,
+        type: "TRANSFER",
+        ts: "2026-12-10T23:20:00+06:00",
+        received_at: "2026-12-10T23:20:03+06:00",
+        customer: {
+          id: "C-113",
+          segment: "SALARIED",
+          age_band: "26-35",
+          account_age_days: 1460,
+          last_active_days: 1,
+          avg_monthly_out: 30000,
+          home_geo: "Rajshahi",
+        },
+        account_id: "A-113",
+        amount: 15000,
+        rail: "NPSB",
+        device_id: "D-ff02",
+        geo: "Dhaka",
+        counterparty: {
+          account_id: "X-771",
+          bank: "Eastern Bank",
+          name: "Rakib Traders",
+          first_seen: null,
+        },
+        memo: "invest bonus",
       },
-      account_id: "A-113",
-      amount: 15000,
-      rail: "NPSB",
-      device_id: "D-ff02",
-      geo: "Dhaka",
-      counterparty: {
-        account_id: "X-771",
-        bank: "Eastern Bank",
-        name: "Rakib Traders",
-        first_seen: null,
+      ANALYST_VERDICT: {
+        session_id: sid,
+        seq: 4,
+        type: "ANALYST_VERDICT",
+        ts: "2026-12-10T23:25:00+06:00",
+        received_at: "2026-12-10T23:25:00+06:00",
+        ref_seq: 3,
+        verdict: "FRAUD",
       },
-      memo: "invest bonus",
-    },
-    ANALYST_VERDICT: {
-      session_id: "S-CUSTOM-01",
-      seq: 4,
-      type: "ANALYST_VERDICT",
-      ts: "2026-12-10T23:25:00+06:00",
-      received_at: "2026-12-10T23:25:00+06:00",
-      ref_seq: 3,
-      verdict: "FRAUD",
-    },
-    SESSION_END: {
-      session_id: "S-CUSTOM-01",
-      seq: 5,
-      type: "SESSION_END",
-      ts: "2026-12-10T23:30:00+06:00",
-      received_at: "2026-12-10T23:30:00+06:00",
-    },
-  };
+      SESSION_END: {
+        session_id: sid,
+        seq: 5,
+        type: "SESSION_END",
+        ts: "2026-12-10T23:30:00+06:00",
+        received_at: "2026-12-10T23:30:00+06:00",
+      },
+    };
+    return templates[key] || null;
+  }
 
   document.querySelectorAll(".tpl-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const key = btn.getAttribute("data-tpl");
-      if (OPTIONAL_TEMPLATES[key]) {
+      const tpl = buildTemplate(key);
+      if (tpl) {
         hideBanner();
-        evJson.value = JSON.stringify(OPTIONAL_TEMPLATES[key], null, 2);
+        evJson.value = JSON.stringify(tpl, null, 2);
       }
     });
   });
