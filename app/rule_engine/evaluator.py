@@ -135,32 +135,39 @@ def evaluate_ruleset(
     }
 
     matched_rules: list[str] = []
-    matched_decisions: list[str] = []
-    reason_codes: list[str] = []
-    freeze_requested = False
+    matched_entries: list[tuple[str, str, bool]] = []
 
     for rule in enabled_rules:
         if _eval_condition(rule.when, fact_cache):
             matched_rules.append(rule.id)
-            matched_decisions.append(rule.decision)
-            if rule.reason != "NONE" and rule.reason not in reason_codes:
-                reason_codes.append(rule.reason)
-            if rule.decision == "DECLINE" and rule.freeze:
-                freeze_requested = True
+            matched_entries.append((rule.decision, rule.reason, rule.freeze))
             if rule.stop:
                 break
 
     if not matched_rules:
         final_decision = ruleset.default_decision
         final_reasons = [ruleset.default_reason]
+        freeze_requested = False
     else:
-        final_decision = max(matched_decisions, key=lambda d: _DECISION_RANK.get(d, 0))
-        final_reasons = reason_codes if reason_codes else ["NONE"]
+        final_decision = max(
+            (d for d, _, _ in matched_entries),
+            key=lambda d: _DECISION_RANK.get(d, 0),
+        )
+        # Only reasons from matched rules whose decision equals the winning decision
+        winning_reasons: list[str] = []
+        for dec, rsn, _ in matched_entries:
+            if dec == final_decision and rsn != "NONE" and rsn not in winning_reasons:
+                winning_reasons.append(rsn)
+        final_reasons = winning_reasons if winning_reasons else ["NONE"]
+        freeze_requested = (
+            final_decision == "DECLINE"
+            and any(dec == "DECLINE" and frz for dec, _, frz in matched_entries)
+        )
 
     return EvaluationResult(
         decision=final_decision,
         reason_codes=final_reasons,
         matched_rules=matched_rules,
-        freeze_requested=freeze_requested if final_decision == "DECLINE" else False,
+        freeze_requested=freeze_requested,
         facts=graded_facts,
     )

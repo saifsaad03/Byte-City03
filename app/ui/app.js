@@ -4,22 +4,45 @@
   const baseUrlInput = document.getElementById("base-url");
   const btnHealth = document.getElementById("btn-health");
   const globalPill = document.getElementById("global-status-pill");
+  const activeSessionPill = document.getElementById("active-session-pill");
   const connStatus = document.getElementById("conn-status");
   const connHttp = document.getElementById("conn-http");
   const connTime = document.getElementById("conn-time");
   const connOutput = document.getElementById("conn-output");
 
   const evJson = document.getElementById("ev-json");
+  const editorLines = document.getElementById("editor-lines");
   const evStatusBanner = document.getElementById("ev-status-banner");
   const btnSendEvent = document.getElementById("btn-send-event");
   const btnValidateJson = document.getElementById("btn-validate-json");
   const btnFormatJson = document.getElementById("btn-format-json");
   const btnClearEditor = document.getElementById("btn-clear-editor");
+  const btnCopyReq = document.getElementById("btn-copy-req");
+
   const evRespStatus = document.getElementById("ev-resp-status");
   const evRespDuration = document.getElementById("ev-resp-duration");
-  const evRespState = document.getElementById("ev-resp-state");
+  const evRespDecision = document.getElementById("ev-resp-decision");
+  const evRespBalance = document.getElementById("ev-resp-balance");
+  const respStructured = document.getElementById("resp-structured");
+  const evRespReasons = document.getElementById("ev-resp-reasons");
+  const evRespMatched = document.getElementById("ev-resp-matched");
+  const evRespActions = document.getElementById("ev-resp-actions");
+  const evRespExplanation = document.getElementById("ev-resp-explanation");
+  const respFactsWrap = document.getElementById("resp-facts-wrap");
+  const evRespFacts = document.getElementById("ev-resp-facts");
+  const respErrorGuide = document.getElementById("resp-error-guide");
   const evReqPreview = document.getElementById("ev-req-preview");
   const evRespPreview = document.getElementById("ev-resp-preview");
+
+  const sessionSelector = document.getElementById("session-selector");
+  const btnRefreshInspect = document.getElementById("btn-refresh-inspect");
+  const btnClearTimeline = document.getElementById("btn-clear-timeline");
+  const timelineBody = document.getElementById("timeline-table-body");
+
+  const backendAccountsWrap = document.getElementById("backend-accounts-wrap");
+  const lastEvalBreakdown = document.getElementById("last-eval-breakdown");
+  const lastEvalText = document.getElementById("last-eval-text");
+  const rulesInspectBody = document.getElementById("rules-inspect-body");
 
   const btnLoadNight0 = document.getElementById("btn-load-night0");
   const btnNextNight0 = document.getElementById("btn-next-night0");
@@ -34,15 +57,26 @@
   const n0InspectReq = document.getElementById("n0-inspect-req");
   const n0InspectResp = document.getElementById("n0-inspect-resp");
 
-  const historyTableBody = document.getElementById("history-table-body");
-  const btnClearHistory = document.getElementById("btn-clear-history");
+  const reportsTableBody = document.getElementById("reports-table-body");
 
-  const HISTORY_KEY = "night_watch_tester_history_v1";
+  const TIMELINE_KEY = "night_watch_timeline_v2";
   baseUrlInput.value = window.location.origin;
 
   function getBaseUrl() {
     return baseUrlInput.value.trim().replace(/\/+$/, "");
   }
+
+  function updateLineNumbers() {
+    const count = (evJson.value.match(/\n/g) || []).length + 1;
+    let out = "";
+    for (let i = 1; i <= count; i++) out += i + "\n";
+    editorLines.textContent = out;
+  }
+  evJson.addEventListener("input", updateLineNumbers);
+  evJson.addEventListener("scroll", () => {
+    editorLines.scrollTop = evJson.scrollTop;
+  });
+  updateLineNumbers();
 
   function showBanner(message, isOk) {
     evStatusBanner.textContent = message;
@@ -56,11 +90,8 @@
 
   function getLineColFromError(text, err) {
     const msg = err.message || "Invalid JSON";
-    // V8/Chrome: "... at line 4 column 12 ..." or "... at position 42 ..."
     const lcMatch = msg.match(/line\s+(\d+)\s+column\s+(\d+)/i);
-    if (lcMatch) {
-      return { line: Number(lcMatch[1]), col: Number(lcMatch[2]), message: msg };
-    }
+    if (lcMatch) return { line: Number(lcMatch[1]), col: Number(lcMatch[2]), message: msg };
     const posMatch = msg.match(/position\s+(\d+)/i);
     if (posMatch) {
       const pos = Math.min(Number(posMatch[1]), text.length);
@@ -86,9 +117,9 @@
       const loc = getLineColFromError(raw, err);
       const where = loc.line ? ` (Line ${loc.line}, Column ${loc.col})` : "";
       const tip = /control character|unterminated string/i.test(loc.message)
-        ? " — Tip: Use \\n for line breaks inside JSON strings."
+        ? " — Tip: Escape multiline strings with \\n inside JSON quotes."
         : "";
-      return { ok: false, errorText: `Invalid JSON${where}: ${loc.message}${tip}` };
+      return { ok: false, errorText: `Client-side JSON Syntax Error${where}: ${loc.message}${tip}` };
     }
   }
 
@@ -99,6 +130,15 @@
       currentTemplateSessionId = `S-UI-${Math.floor(1000 + Math.random() * 9000)}`;
     }
     const sid = currentTemplateSessionId;
+    const customer = {
+      id: "C-113",
+      segment: "SALARIED",
+      age_band: "26-35",
+      account_age_days: 1460,
+      last_active_days: 1,
+      avg_monthly_out: 30000,
+      home_geo: "Rajshahi",
+    };
     const templates = {
       SESSION_START: {
         session_id: sid,
@@ -119,9 +159,28 @@
           },
         },
       },
-      RULES_UPDATE: {
+      LOGIN: {
         session_id: sid,
         seq: 2,
+        type: "LOGIN",
+        ts: "2026-12-10T22:40:00+06:00",
+        received_at: "2026-12-10T22:40:02+06:00",
+        customer,
+        device_id: "D-ff02",
+        geo: "Dhaka",
+        success: false,
+      },
+      SIM_SWAP: {
+        session_id: sid,
+        seq: 3,
+        type: "SIM_SWAP",
+        ts: "2026-12-10T23:05:00+06:00",
+        received_at: "2026-12-10T23:05:04+06:00",
+        customer,
+      },
+      RULES_UPDATE: {
+        session_id: sid,
+        seq: 4,
         type: "RULES_UPDATE",
         ts: "2026-12-10T23:10:00+06:00",
         received_at: "2026-12-10T23:10:00+06:00",
@@ -133,26 +192,18 @@
               id: "R-ATO-03",
               priority: 20,
               enabled: true,
-              text: "If the customer has failed to log in 2 or more times in the 45 minutes before this event,\nand their SIM was swapped 60 minutes ago or less, hold it for the analysts as an account takeover, and keep checking the rest.",
+              text: "If the customer has failed to log in 1 or more times in the 45 minutes before this event,\nand their SIM was swapped 60 minutes ago or less, hold it for the analysts as an account takeover, and keep checking the rest.",
             },
           ],
         },
       },
       TRANSFER: {
         session_id: sid,
-        seq: 3,
+        seq: 5,
         type: "TRANSFER",
         ts: "2026-12-10T23:20:00+06:00",
         received_at: "2026-12-10T23:20:03+06:00",
-        customer: {
-          id: "C-113",
-          segment: "SALARIED",
-          age_band: "26-35",
-          account_age_days: 1460,
-          last_active_days: 1,
-          avg_monthly_out: 30000,
-          home_geo: "Rajshahi",
-        },
+        customer,
         account_id: "A-113",
         amount: 15000,
         rail: "NPSB",
@@ -168,16 +219,16 @@
       },
       ANALYST_VERDICT: {
         session_id: sid,
-        seq: 4,
+        seq: 6,
         type: "ANALYST_VERDICT",
         ts: "2026-12-10T23:25:00+06:00",
         received_at: "2026-12-10T23:25:00+06:00",
-        ref_seq: 3,
+        ref_seq: 5,
         verdict: "FRAUD",
       },
       SESSION_END: {
         session_id: sid,
-        seq: 5,
+        seq: 7,
         type: "SESSION_END",
         ts: "2026-12-10T23:30:00+06:00",
         received_at: "2026-12-10T23:30:00+06:00",
@@ -193,17 +244,14 @@
       if (tpl) {
         hideBanner();
         evJson.value = JSON.stringify(tpl, null, 2);
+        updateLineNumbers();
       }
     });
   });
 
   btnValidateJson.addEventListener("click", () => {
     const res = parseEditorJson();
-    if (res.ok) {
-      showBanner("Valid JSON object.", true);
-    } else {
-      showBanner(res.errorText, false);
-    }
+    showBanner(res.ok ? "Valid JSON object." : res.errorText, res.ok);
   });
 
   btnFormatJson.addEventListener("click", () => {
@@ -213,21 +261,72 @@
       return;
     }
     evJson.value = JSON.stringify(res.parsed, null, 2);
+    updateLineNumbers();
     showBanner("JSON formatted.", true);
   });
 
   btnClearEditor.addEventListener("click", () => {
     evJson.value = "";
+    updateLineNumbers();
     hideBanner();
   });
 
-  function describeHttpError(status, data) {
-    if (status === 400) return `Validation Error (HTTP 400): ${data?.error || "Bad Request"}`;
-    if (status === 409) return `Sequence/Payload Conflict (HTTP 409): ${data?.error || "Conflict"}`;
-    if (status === 422) return `Rule Compilation Failed (HTTP 422): ${data?.error || "COMPILATION_FAILED"}`;
-    if (status >= 500) return `Server Error (HTTP ${status})`;
-    return `HTTP ${status}`;
-  }
+  btnCopyReq.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(evJson.value);
+      showBanner("Copied request JSON to clipboard.", true);
+    } catch (_) {
+      showBanner("Could not copy to clipboard.", false);
+    }
+  });
+
+  const ERROR_GUIDE = {
+    MALFORMED_JSON: {
+      meaning: "Request body is not valid JSON or not a JSON object.",
+      seqConsumed: "No (400 errors do not consume seq).",
+      next: "Check JSON syntax and ensure root is {...}.",
+    },
+    MISSING_FIELD: {
+      meaning: "A required field is absent or null.",
+      seqConsumed: "No (400 errors do not consume seq).",
+      next: "Check required fields for this event type (envelope + type fields).",
+    },
+    INVALID_FIELD: {
+      meaning: "A field has the wrong type or impossible value (e.g., timestamp format, non-positive amount, unknown rail).",
+      seqConsumed: "No (400 errors do not consume seq).",
+      next: "Verify +06:00 timestamps, positive integer amounts, and enum values.",
+    },
+    UNKNOWN_TYPE: {
+      meaning: "Event type is not one of the 15 official event types.",
+      seqConsumed: "No.",
+      next: "Check exact uppercase spelling of 'type'.",
+    },
+    UNKNOWN_SESSION: {
+      meaning: "This session_id has not received a valid SESSION_START (seq=1) yet.",
+      seqConsumed: "No.",
+      next: "Send SESSION_START with seq=1 for this session_id first.",
+    },
+    UNKNOWN_ACCOUNT: {
+      meaning: "account_id (or INTERNAL transfer counterparty.account_id) is not in config.accounts.",
+      seqConsumed: "No.",
+      next: "Check account_id against SESSION_START config.accounts.",
+    },
+    PAYLOAD_MISMATCH: {
+      meaning: "This seq was already processed with a different payload (excluding received_at).",
+      seqConsumed: "Already consumed by the first event at this seq.",
+      next: "Use the next unused seq or a new session_id.",
+    },
+    STALE_SEQ: {
+      meaning: "This seq is lower than the session's next_expected_seq.",
+      seqConsumed: "Slot already passed.",
+      next: "Send with the current next_expected_seq or start a new session_id.",
+    },
+    COMPILATION_FAILED: {
+      meaning: "English rule text in SESSION_START or RULES_UPDATE could not be compiled.",
+      seqConsumed: "YES (422 consumes its seq turn per official spec).",
+      next: "Fix rule wording per Rule Language §1.7, or send next seq.",
+    },
+  };
 
   async function fetchWithTimeout(url, options, timeoutMs = 8500) {
     const ctrl = new AbortController();
@@ -261,12 +360,12 @@
         globalPill.textContent = "API Connected";
         globalPill.className = "pill pill-ok";
       } else {
-        connStatus.textContent = "Connection failed";
-        globalPill.textContent = "Health Check Failed";
+        connStatus.textContent = "Disconnected (Health check failed)";
+        globalPill.textContent = "Health Failed";
         globalPill.className = "pill pill-err";
       }
     } catch (err) {
-      connStatus.textContent = "Connection failed";
+      connStatus.textContent = "Disconnected";
       connHttp.textContent = "Network/Timeout";
       connOutput.textContent = String(err.name === "AbortError" ? "Request timed out" : err.message);
       globalPill.textContent = "API Unavailable";
@@ -274,48 +373,158 @@
     }
   });
 
-  function loadHistory() {
+  // --- Timeline & Reports State ---
+  function loadTimeline() {
     try {
-      return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      return JSON.parse(localStorage.getItem(TIMELINE_KEY) || "[]");
     } catch (_) {
       return [];
     }
   }
 
-  function saveHistoryItem(item) {
-    const list = loadHistory();
-    list.unshift(item);
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 50)));
-    renderHistory();
+  function saveTimelineEntry(entry) {
+    const list = loadTimeline();
+    list.push(entry);
+    localStorage.setItem(TIMELINE_KEY, JSON.stringify(list.slice(-200)));
+    renderTimelineAndSessions(entry.session_id);
   }
 
-  function renderHistory() {
-    const list = loadHistory();
-    if (!list.length) {
-      historyTableBody.innerHTML = '<tr><td colspan="7" class="muted center">No requests sent yet.</td></tr>';
-      return;
-    }
-    historyTableBody.innerHTML = list
-      .map(
-        (h) => `<tr>
-          <td>${h.time}</td>
-          <td><code>${h.session_id}</code></td>
-          <td>${h.seq}</td>
-          <td><code>${h.type}</code></td>
-          <td>${h.status}</td>
-          <td>${h.duration} ms</td>
-          <td>${h.result}</td>
-        </tr>`
-      )
-      .join("");
-  }
-
-  btnClearHistory.addEventListener("click", () => {
-    localStorage.removeItem(HISTORY_KEY);
-    renderHistory();
+  btnClearTimeline.addEventListener("click", () => {
+    localStorage.removeItem(TIMELINE_KEY);
+    renderTimelineAndSessions("");
   });
 
-  renderHistory();
+  function renderTimelineAndSessions(preferredSid) {
+    const list = loadTimeline();
+    const sids = Array.from(new Set(list.map((e) => e.session_id).filter((s) => s && s !== "—")));
+    const prev = preferredSid || sessionSelector.value;
+    sessionSelector.innerHTML = sids.length
+      ? sids.map((s) => `<option value="${s}">${s}</option>`).join("")
+      : '<option value="">(No sessions yet)</option>';
+    if (prev && sids.includes(prev)) sessionSelector.value = prev;
+
+    const activeSid = sessionSelector.value;
+    activeSessionPill.textContent = activeSid ? `Session: ${activeSid}` : "Session: None";
+
+    const filtered = activeSid ? list.filter((e) => e.session_id === activeSid) : list;
+    if (!filtered.length) {
+      timelineBody.innerHTML =
+        '<tr><td colspan="9" class="muted center">Send a request to populate the session timeline.</td></tr>';
+    } else {
+      timelineBody.innerHTML = filtered
+        .map(
+          (e, idx) => `<tr>
+            <td>${e.seq}</td>
+            <td><code>${e.type}</code></td>
+            <td><small>${e.ts || "—"}</small></td>
+            <td><small>${e.received_at || "—"}</small></td>
+            <td>${e.procStatus}</td>
+            <td>${e.httpStatus}</td>
+            <td><code>${e.outcome}</code></td>
+            <td><code>${(e.matched_rules || []).join(", ") || "—"}</code></td>
+            <td><button class="btn btn-sm btn-secondary tl-inspect" data-idx="${idx}">Inspect</button></td>
+          </tr>`
+        )
+        .join("");
+
+      timelineBody.querySelectorAll(".tl-inspect").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const item = filtered[Number(btn.getAttribute("data-idx"))];
+          evJson.value = item.rawReq;
+          updateLineNumbers();
+          renderResponseInspector(item.httpStatus, item.durationMs, item.rawReq, item.respData);
+          window.scrollTo({ top: document.getElementById("section-response").offsetTop - 20, behavior: "smooth" });
+        });
+      });
+    }
+    renderReports(list);
+  }
+
+  sessionSelector.addEventListener("change", () => {
+    renderTimelineAndSessions(sessionSelector.value);
+    inspectBackendSession();
+  });
+
+  function renderResponseInspector(status, durationMs, rawReq, data) {
+    evReqPreview.textContent = rawReq;
+    evRespPreview.textContent = JSON.stringify(data, null, 2);
+    evRespStatus.textContent = String(status);
+    evRespDuration.textContent = durationMs != null ? `${durationMs} ms` : "—";
+
+    if (status === 200 && data && data.decision) {
+      evRespDecision.textContent = data.decision;
+      evRespBalance.textContent = data.balance_after != null ? String(data.balance_after) : "—";
+      respStructured.classList.remove("hidden");
+      evRespReasons.textContent = JSON.stringify(data.reason_codes || []);
+      evRespMatched.textContent = JSON.stringify(data.matched_rules || []);
+      evRespActions.textContent = JSON.stringify(data.actions || []);
+      evRespExplanation.textContent = data.explanation || "—";
+
+      if (data.facts && Object.keys(data.facts).length > 0) {
+        respFactsWrap.classList.remove("hidden");
+        evRespFacts.textContent = JSON.stringify(data.facts, null, 2);
+      } else {
+        respFactsWrap.classList.add("hidden");
+      }
+      respErrorGuide.classList.add("hidden");
+    } else {
+      evRespDecision.textContent = data?.error || `HTTP ${status}`;
+      evRespBalance.textContent = "—";
+      respStructured.classList.add("hidden");
+      respFactsWrap.classList.add("hidden");
+      const code = data?.error;
+      const g = ERROR_GUIDE[code];
+      if (g) {
+        respErrorGuide.textContent = `${code}: ${g.meaning} | Consumed seq? ${g.seqConsumed} | Next: ${g.next}`;
+      } else {
+        respErrorGuide.textContent = `HTTP ${status}: ${JSON.stringify(data)}`;
+      }
+      respErrorGuide.classList.remove("hidden");
+    }
+  }
+
+  async function inspectBackendSession() {
+    const sid = sessionSelector.value;
+    if (!sid) return;
+    try {
+      const res = await fetchWithTimeout(`${getBaseUrl()}/tester/session/${encodeURIComponent(sid)}/inspect`, { method: "GET" }, 8000);
+      if (!res.ok) {
+        backendAccountsWrap.classList.add("hidden");
+        rulesInspectBody.innerHTML = `<tr><td colspan="7" class="muted center">Session <code>${sid}</code> not started in backend yet.</td></tr>`;
+        return;
+      }
+      const d = res.data;
+      backendAccountsWrap.classList.remove("hidden");
+      backendAccountsWrap.innerHTML = d.accounts
+        .map(
+          (a) =>
+            `<div><strong>${a.account_id}</strong> (${a.customer_id}): avail <code>${a.available_balance}</code> (bal ${a.balance}, res ${a.reserved_balance})${a.is_frozen ? ' <span class="pill pill-err">FROZEN</span>' : ""}</div>`
+        )
+        .join("") + `<div><strong>next_expected_seq:</strong> <code>${d.next_expected_seq}</code> | <strong>ruleset:</strong> <code>${d.active_ruleset_version || "none"}</code></div>`;
+
+      if (!d.compiled_rules.length) {
+        rulesInspectBody.innerHTML = '<tr><td colspan="7" class="muted center">No compiled rules in active ruleset (uses default).</td></tr>';
+      } else {
+        rulesInspectBody.innerHTML = d.compiled_rules
+          .map(
+            (r) => `<tr>
+              <td><code>${r.id}</code></td>
+              <td>${r.priority}</td>
+              <td>${r.enabled}</td>
+              <td>${r.stop}</td>
+              <td>${r.then.freeze}</td>
+              <td><code>${r.then.decision}</code> (${r.then.reason})</td>
+              <td><div><small>${r.text}</small></div><pre class="code-box" style="margin-top:4px">${JSON.stringify(r.when)}</pre></td>
+            </tr>`
+          )
+          .join("");
+      }
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  btnRefreshInspect.addEventListener("click", inspectBackendSession);
 
   btnSendEvent.addEventListener("click", async () => {
     hideBanner();
@@ -325,8 +534,6 @@
       return;
     }
 
-    // Send the exact user-provided JSON text without modifying its contents
-    evReqPreview.textContent = check.raw;
     const url = `${getBaseUrl()}/decide`;
     try {
       const res = await fetchWithTimeout(url, {
@@ -334,38 +541,69 @@
         headers: { "Content-Type": "application/json" },
         body: check.raw,
       });
-      evRespStatus.textContent = String(res.status);
-      evRespDuration.textContent = `${res.durationMs} ms`;
-      evRespPreview.textContent = JSON.stringify(res.data, null, 2);
+      renderResponseInspector(res.status, res.durationMs, check.raw, res.data);
 
-      if (res.ok) {
-        evRespState.textContent = `OK (${res.data.decision || "200"})`;
-      } else {
-        const msg = describeHttpError(res.status, res.data);
-        evRespState.textContent = msg;
-        showBanner(msg, false);
+      let procStatus = "Processed";
+      if (res.status === 400) procStatus = "Invalid (400)";
+      else if (res.status === 422) procStatus = "Compilation Failed (422)";
+      else if (res.status === 409 && res.data?.error === "STALE_SEQ") procStatus = "Stale (409)";
+      else if (res.status === 409) procStatus = "Mismatch (409)";
+      else if (res.status >= 500) procStatus = "Server Error";
+
+      if (res.ok && res.data?.matched_rules) {
+        lastEvalBreakdown.classList.remove("hidden");
+        lastEvalText.textContent =
+          `Winning decision: ${res.data.decision} | reason_codes: ${JSON.stringify(res.data.reason_codes)} | matched_rules: ${JSON.stringify(res.data.matched_rules)}` +
+          (res.data.facts ? `\nFacts used: ${JSON.stringify(res.data.facts)}` : "");
       }
 
-      saveHistoryItem({
-        time: new Date().toLocaleTimeString(),
+      saveTimelineEntry({
         session_id: check.parsed.session_id || "—",
         seq: check.parsed.seq ?? "—",
         type: check.parsed.type || "—",
-        status: res.status,
-        duration: res.durationMs,
-        result: res.ok ? res.data.decision || "OK" : res.data?.error || `HTTP ${res.status}`,
+        ts: check.parsed.ts || "—",
+        received_at: check.parsed.received_at || "—",
+        procStatus,
+        httpStatus: res.status,
+        durationMs: res.durationMs,
+        outcome: res.ok ? res.data.decision : res.data?.error || `HTTP ${res.status}`,
+        matched_rules: res.data?.matched_rules || [],
+        rawReq: check.raw,
+        respData: res.data,
       });
+      inspectBackendSession();
     } catch (err) {
       const msg = err.name === "AbortError" ? "Request timed out (>8s)" : `Network error: ${err.message}`;
-      evRespStatus.textContent = "Error";
-      evRespDuration.textContent = "—";
-      evRespState.textContent = msg;
-      evRespPreview.textContent = msg;
       showBanner(msg, false);
+      renderResponseInspector("ERR", null, check.raw, { error: msg });
     }
   });
 
-  // --- Optional Night 0 Simulator ---
+  function renderReports(timeline) {
+    const categories = [
+      ["Event validation (400)", timeline.filter((e) => e.httpStatus === 400).length],
+      ["Rule compilation (SESSION_START / RULES_UPDATE)", timeline.filter((e) => e.type === "SESSION_START" || e.type === "RULES_UPDATE").length],
+      ["Rule evaluation (money-out)", timeline.filter((e) => ["TRANSFER", "CARD_TXN", "BILL_PAY", "MFS_CASHOUT"].includes(e.type) && e.httpStatus === 200).length],
+      ["Multiple matched rules / reason_codes", timeline.filter((e) => (e.matched_rules || []).length > 1).length],
+      ["Analyst verdicts", timeline.filter((e) => e.type === "ANALYST_VERDICT" && e.httpStatus === 200).length],
+      ["Freeze actions", timeline.filter((e) => (e.respData?.actions || []).length > 0).length],
+      ["Conflict / Stale / Mismatch (409)", timeline.filter((e) => e.httpStatus === 409).length],
+      ["Compilation failures (422)", timeline.filter((e) => e.httpStatus === 422).length],
+    ];
+    reportsTableBody.innerHTML = categories
+      .map(
+        ([name, cnt]) => `<tr>
+          <td>${name}</td>
+          <td>${cnt > 0 ? '<span class="pill pill-ok">Executed</span>' : '<span class="pill pill-neutral">Not Run</span>'}</td>
+          <td>${cnt}</td>
+        </tr>`
+      )
+      .join("");
+  }
+
+  renderTimelineAndSessions("");
+
+  // --- G. Night 0 Reference Runner ---
   let night0Deliveries = [];
   let night0Index = 0;
   let night0Results = [];
@@ -378,9 +616,7 @@
       if (f in expected) {
         const a = JSON.stringify(actual?.[f] ?? null);
         const e = JSON.stringify(expected[f]);
-        if (a !== e) {
-          diffs.push(`${f}: expected ${e}, got ${a}`);
-        }
+        if (a !== e) diffs.push(`${f}: expected ${e}, got ${a}`);
       }
     }
     return { hasExpected: true, pass: diffs.length === 0, diff: diffs.join("; ") };
@@ -388,10 +624,8 @@
 
   function renderNight0Table() {
     n0Progress.textContent = `${night0Index} / ${night0Deliveries.length}`;
-    const passed = night0Results.filter((r) => r.pass).length;
-    const failed = night0Results.filter((r) => !r.pass).length;
-    n0Passed.textContent = String(passed);
-    n0Failed.textContent = String(failed);
+    n0Passed.textContent = String(night0Results.filter((r) => r.pass).length);
+    n0Failed.textContent = String(night0Results.filter((r) => !r.pass).length);
 
     if (!night0Deliveries.length) {
       n0TableBody.innerHTML = '<tr><td colspan="7" class="muted center">Click "Load Night 0" to begin.</td></tr>';
@@ -453,9 +687,8 @@
     }
   });
 
-  async function sendOneNight0() {
-    if (night0Index >= night0Deliveries.length) return;
-    const d = night0Deliveries[night0Index];
+  async function sendNight0At(idx) {
+    const d = night0Deliveries[idx];
     try {
       const res = await fetchWithTimeout(`${getBaseUrl()}/decide`, {
         method: "POST",
@@ -464,7 +697,7 @@
       });
       const cmp = deepCompareExpected(res.data, d.body);
       const statusMatch = d.status ? res.status === d.status : true;
-      night0Results[night0Index] = {
+      night0Results[idx] = {
         httpStatus: res.status,
         actual: res.data,
         hasExpected: cmp.hasExpected,
@@ -472,7 +705,7 @@
         diff: statusMatch ? cmp.diff : `HTTP ${res.status} != ${d.status}; ${cmp.diff}`,
       };
     } catch (err) {
-      night0Results[night0Index] = {
+      night0Results[idx] = {
         httpStatus: "ERR",
         actual: { error: err.message },
         hasExpected: true,
@@ -480,21 +713,38 @@
         diff: err.message,
       };
     }
+  }
+
+  btnNextNight0.addEventListener("click", async () => {
+    if (night0Index >= night0Deliveries.length) return;
+    await sendNight0At(night0Index);
     night0Index += 1;
     if (night0Index >= night0Deliveries.length) {
       btnNextNight0.disabled = true;
       btnRunAllNight0.disabled = true;
     }
     renderNight0Table();
-  }
-
-  btnNextNight0.addEventListener("click", sendOneNight0);
+  });
 
   btnRunAllNight0.addEventListener("click", async () => {
     btnNextNight0.disabled = true;
     btnRunAllNight0.disabled = true;
+    // Respect OOO wave [4, 3] if at indices 2 and 3
     while (night0Index < night0Deliveries.length) {
-      await sendOneNight0();
+      const cur = night0Deliveries[night0Index];
+      if (cur.wave === "ooo" && night0Index + 1 < night0Deliveries.length && night0Deliveries[night0Index + 1].wave === "ooo") {
+        const i3 = night0Index;
+        const i4 = night0Index + 1;
+        await Promise.all([
+          sendNight0At(i4),
+          new Promise((r) => setTimeout(r, 50)).then(() => sendNight0At(i3)),
+        ]);
+        night0Index += 2;
+      } else {
+        await sendNight0At(night0Index);
+        night0Index += 1;
+      }
+      renderNight0Table();
     }
   });
 

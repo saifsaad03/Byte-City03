@@ -11,16 +11,19 @@
     <div class="container topbar-inner">
       <div>
         <h1>BYTE CITY | NIGHT WATCH</h1>
-        <p class="subtitle">API Testing Console (Generic JSON Request Editor)</p>
+        <p class="subtitle">API Testing Console — Deterministic Fraud Engine &amp; Session Inspector</p>
       </div>
-      <span id="global-status-pill" class="pill pill-neutral">Not Checked</span>
+      <div class="topbar-right">
+        <span id="active-session-pill" class="pill pill-neutral">Session: None</span>
+        <span id="global-status-pill" class="pill pill-neutral">Not Checked</span>
+      </div>
     </div>
   </header>
 
   <main class="container grid-layout">
-    <!-- Section A: API Connection -->
+    <!-- A. Connection Panel -->
     <section class="card" id="section-connection">
-      <h2>A. API Connection</h2>
+      <h2>A. Connection Panel</h2>
       <div class="row">
         <div class="field grow">
           <label for="base-url">API Base URL</label>
@@ -31,39 +34,46 @@
         </div>
       </div>
       <div class="meta-grid">
-        <div><strong>Status:</strong> <span id="conn-status">Not checked</span></div>
+        <div><strong>Status:</strong> <span id="conn-status">Disconnected (not checked)</span></div>
         <div><strong>HTTP Status:</strong> <span id="conn-http">—</span></div>
         <div><strong>Last Checked:</strong> <span id="conn-time">—</span></div>
       </div>
       <div class="code-wrap">
-        <div class="code-label">Health Response / Error Details</div>
+        <div class="code-label">Health Response (<code>GET /health</code>)</div>
         <pre id="conn-output" class="code-box">{}</pre>
       </div>
     </section>
 
-    <!-- Section B: Full JSON-Based Request Editor -->
+    <!-- B. Main JSON Request Editor -->
     <section class="card" id="section-event">
-      <h2>B. Full JSON Request Editor (<code>POST /decide</code>)</h2>
+      <div class="row row-between">
+        <h2>B. Main JSON Request Editor (<code>POST /decide</code>)</h2>
+        <div class="actions-inline" style="margin-bottom: 0;">
+          <button id="btn-copy-req" class="btn btn-sm btn-secondary" type="button">Copy Request</button>
+        </div>
+      </div>
       <p class="muted">
-        Paste or edit any complete official event JSON payload (<code>SESSION_START</code>, <code>RULES_UPDATE</code>, <code>TRANSFER</code>, <code>CARD_TXN</code>, <code>MFS_CASHOUT</code>, <code>BILL_PAY</code>, <code>SALARY_CREDIT</code>, <code>REMITTANCE_IN</code>, <code>LOGIN</code>, <code>SIM_SWAP</code>, <code>DEVICE_CHANGE</code>, <code>PASSWORD_RESET</code>, <code>BENEFICIARY_ADD</code>, <code>ANALYST_VERDICT</code>, <code>SESSION_END</code>). Your exact JSON is sent unmodified.
+        Paste or edit any complete official event JSON payload. No dropdown selection is required; your exact JSON structure is sent unmodified.
       </p>
 
       <div class="template-bar">
-        <span class="muted">Optional templates:</span>
+        <span class="muted">Optional examples (never mandatory):</span>
         <button class="btn btn-sm btn-secondary tpl-btn" data-tpl="SESSION_START" type="button">SESSION_START</button>
+        <button class="btn btn-sm btn-secondary tpl-btn" data-tpl="LOGIN" type="button">LOGIN</button>
+        <button class="btn btn-sm btn-secondary tpl-btn" data-tpl="SIM_SWAP" type="button">SIM_SWAP</button>
         <button class="btn btn-sm btn-secondary tpl-btn" data-tpl="RULES_UPDATE" type="button">RULES_UPDATE</button>
         <button class="btn btn-sm btn-secondary tpl-btn" data-tpl="TRANSFER" type="button">TRANSFER</button>
         <button class="btn btn-sm btn-secondary tpl-btn" data-tpl="ANALYST_VERDICT" type="button">ANALYST_VERDICT</button>
         <button class="btn btn-sm btn-secondary tpl-btn" data-tpl="SESSION_END" type="button">SESSION_END</button>
       </div>
 
-      <div class="field">
-        <label for="ev-json">Complete Request JSON Payload</label>
+      <div class="editor-shell">
+        <pre id="editor-lines" class="editor-gutter" aria-hidden="true">1</pre>
         <textarea
           id="ev-json"
           rows="18"
           spellcheck="false"
-          placeholder='{"session_id": "S-001", "seq": 1, "type": "SESSION_START", ...}'
+          placeholder='{"session_id": "S-CUSTOM-01", "seq": 1, "type": "SESSION_START", ...}'
         ></textarea>
       </div>
 
@@ -75,12 +85,31 @@
         <button id="btn-format-json" class="btn btn-secondary" type="button">Format JSON</button>
         <button id="btn-clear-editor" class="btn btn-secondary" type="button">Clear Editor</button>
       </div>
+    </section>
 
+    <!-- C. Response Inspector -->
+    <section class="card" id="section-response">
+      <h2>C. Response Inspector</h2>
       <div class="meta-grid">
         <div><strong>HTTP Status:</strong> <span id="ev-resp-status">—</span></div>
         <div><strong>Duration:</strong> <span id="ev-resp-duration">—</span></div>
-        <div><strong>Outcome:</strong> <span id="ev-resp-state">—</span></div>
+        <div><strong>Decision / Error:</strong> <span id="ev-resp-decision">—</span></div>
+        <div><strong>Balance After:</strong> <span id="ev-resp-balance">—</span></div>
       </div>
+
+      <div id="resp-structured" class="meta-grid hidden">
+        <div><strong>reason_codes:</strong> <code id="ev-resp-reasons">[]</code></div>
+        <div><strong>matched_rules:</strong> <code id="ev-resp-matched">[]</code></div>
+        <div><strong>actions:</strong> <code id="ev-resp-actions">[]</code></div>
+        <div><strong>explanation:</strong> <span id="ev-resp-explanation">—</span></div>
+      </div>
+
+      <div id="resp-facts-wrap" class="code-wrap hidden">
+        <div class="code-label">Evaluated Facts</div>
+        <pre id="ev-resp-facts" class="code-box">{}</pre>
+      </div>
+
+      <div id="resp-error-guide" class="alert hidden"></div>
 
       <div class="split-2">
         <div class="code-wrap">
@@ -94,16 +123,85 @@
       </div>
     </section>
 
-    <!-- Section C: Sequential Night Simulator -->
-    <section class="card" id="section-night0">
-      <h2>C. Sequential Night Simulator (Official Night 0)</h2>
+    <!-- D & E. Custom Test Workspace & Session Event Timeline -->
+    <section class="card" id="section-timeline">
+      <div class="row row-between">
+        <h2>D. Session Event Timeline &amp; Custom Workspace</h2>
+        <div class="actions-inline" style="margin-bottom: 0;">
+          <select id="session-selector" aria-label="Active Session"></select>
+          <button id="btn-refresh-inspect" class="btn btn-sm btn-secondary" type="button">Inspect Backend State</button>
+          <button id="btn-clear-timeline" class="btn btn-sm btn-secondary" type="button">Clear Local Timeline</button>
+        </div>
+      </div>
       <p class="muted">
-        Optional runner for <code>Night_Watch_Night_0.json</code> (Night <code>P-03</code>, session <code>S-014</code>) through <code>POST /decide</code>.
+        Tracks every request sent from this console per <code>session_id</code> (stored in browser <code>localStorage</code> only — not backend state).
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Seq</th>
+              <th>Type</th>
+              <th>Event ts</th>
+              <th>Received at</th>
+              <th>Status</th>
+              <th>HTTP</th>
+              <th>Decision / Error</th>
+              <th>Matched Rules</th>
+              <th>Inspect</th>
+            </tr>
+          </thead>
+          <tbody id="timeline-table-body">
+            <tr><td colspan="9" class="muted center">Send a request to populate the session timeline.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- F. Rule Testing & Backend State View -->
+    <section class="card" id="section-rules">
+      <h2>F. Rule Testing &amp; Backend State Inspector</h2>
+      <p class="muted">
+        Displays the active compiled ruleset and account balances directly from the backend for the selected session (read-only inspection).
+      </p>
+      <div id="backend-accounts-wrap" class="meta-grid hidden"></div>
+      <div id="last-eval-breakdown" class="code-wrap hidden">
+        <div class="code-label">Last Money-Event Rule Evaluation Breakdown</div>
+        <pre id="last-eval-text" class="code-box"></pre>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Rule ID</th>
+              <th>Priority</th>
+              <th>Enabled</th>
+              <th>Stop</th>
+              <th>Freeze</th>
+              <th>Outcome</th>
+              <th>English Text &amp; Compiled AST</th>
+            </tr>
+          </thead>
+          <tbody id="rules-inspect-body">
+            <tr><td colspan="7" class="muted center">Select a started session and click "Inspect Backend State".</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- G. Night 0 Reference Runner -->
+    <section class="card" id="section-night0">
+      <div class="row row-between">
+        <h2>G. Night 0 Reference Runner</h2>
+        <span class="pill pill-warn">Reference Fixture — Not the Hidden Test Set</span>
+      </div>
+      <p class="muted">
+        Loads <code>Night_Watch_Night_0.json</code> (Night <code>P-03</code>, session <code>S-014</code>) including its out-of-order wave <code>[4, 3]</code> and compares actual responses against expected results.
       </p>
       <div class="actions-inline">
         <button id="btn-load-night0" class="btn btn-primary" type="button">Load Night 0</button>
         <button id="btn-next-night0" class="btn btn-secondary" type="button" disabled>Send Next Event</button>
-        <button id="btn-run-all-night0" class="btn btn-secondary" type="button" disabled>Run All Remaining</button>
+        <button id="btn-run-all-night0" class="btn btn-secondary" type="button" disabled>Run Full Night 0 (with OOO)</button>
         <button id="btn-reset-night0" class="btn btn-secondary" type="button">Reset View</button>
       </div>
 
@@ -141,61 +239,21 @@
       </div>
     </section>
 
-    <!-- Section D: Local Test History -->
-    <section class="card" id="section-history">
-      <div class="row row-between">
-        <h2>D. Local Test History</h2>
-        <button id="btn-clear-history" class="btn btn-secondary btn-sm" type="button">Clear History</button>
-      </div>
-      <p class="muted">Stored in browser <code>localStorage</code> only. This is not the backend database event history.</p>
+    <!-- H. Test Reports -->
+    <section class="card" id="section-reports">
+      <h2>H. Interactive Test Category Coverage</h2>
+      <p class="muted">Tracks which categories have actually been exercised from this console during your current testing session.</p>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Time</th>
-              <th>Session ID</th>
-              <th>Seq</th>
-              <th>Type</th>
-              <th>HTTP</th>
-              <th>Duration</th>
-              <th>Result</th>
+              <th>Category</th>
+              <th>Status</th>
+              <th>Count</th>
             </tr>
           </thead>
-          <tbody id="history-table-body">
-            <tr><td colspan="7" class="muted center">No requests sent yet.</td></tr>
-          </tbody>
+          <tbody id="reports-table-body"></tbody>
         </table>
-      </div>
-    </section>
-
-    <!-- Section E: API Documentation -->
-    <section class="card" id="section-docs">
-      <h2>E. Official API Quick Reference</h2>
-      <ul>
-        <li><strong><code>GET /health</code></strong> — Returns HTTP <code>200</code> with <code>{"status":"ok"}</code>.</li>
-        <li><strong><code>POST /decide</code></strong> — Accepts one event JSON object (envelope: <code>session_id</code>, <code>seq</code>, <code>type</code>, <code>ts</code>, <code>received_at</code> + type-specific fields) and returns HTTP <code>200</code> decision JSON, or HTTP <code>400</code>/<code>409</code>/<code>422</code> <code>{"error":"&lt;CODE&gt;"}</code>.</li>
-        <li><strong>Multiline rules in <code>RULES_UPDATE</code></strong> — Use <code>\n</code> inside JSON strings for line breaks so the payload remains valid JSON.</li>
-      </ul>
-      <div class="split-2">
-        <div class="code-wrap">
-          <div class="code-label">Example Request (Non-Money Event)</div>
-          <pre class="code-box">{
-  "session_id": "S-014",
-  "seq": 7,
-  "type": "SESSION_END",
-  "ts": "2026-12-10T23:30:00+06:00",
-  "received_at": "2026-12-10T23:30:00+06:00"
-}</pre>
-        </div>
-        <div class="code-wrap">
-          <div class="code-label">Example Response (Non-Money Event)</div>
-          <pre class="code-box">{
-  "decision": "ACK",
-  "reason_codes": ["NONE"],
-  "matched_rules": [],
-  "actions": []
-}</pre>
-        </div>
       </div>
     </section>
   </main>

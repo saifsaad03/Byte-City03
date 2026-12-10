@@ -219,6 +219,44 @@ textarea {
 .pill-err { background: rgba(239, 68, 68, 0.2); color: var(--err); }
 .pill-warn { background: rgba(245, 158, 11, 0.2); color: var(--warn); }
 
+.topbar-right {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.editor-shell {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.editor-gutter {
+  margin: 0;
+  padding: 8px 8px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.83rem;
+  line-height: 1.5;
+  text-align: right;
+  user-select: none;
+  min-width: 38px;
+  border-right: 1px solid var(--border);
+}
+
+.editor-shell textarea {
+  border: none;
+  border-radius: 0;
+  flex: 1;
+  line-height: 1.5;
+  outline: none;
+}
+
 .alert {
   padding: 10px 12px;
   border-radius: 6px;

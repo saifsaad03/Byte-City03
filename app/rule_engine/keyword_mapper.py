@@ -325,6 +325,16 @@ def map_phrase_to_fact(phrase: str) -> str | None:
         return "event.source"
     if "segment" in p:
         return "event.customer.segment"
+    if "beneficiary" in p and "bank" in p:
+        return "event.beneficiary.bank"
+    if "beneficiary" in p and "name" in p:
+        return "event.beneficiary.name"
+    if "beneficiary" in p and "account" in p:
+        return "event.beneficiary.account_id"
+    if "device before" in p or "old device" in p:
+        return "event.old_device_id"
+    if "device after" in p:
+        return "event.new_device_id"
     if "payee" in p and "bank" in p:
         return "event.counterparty.bank"
     if "payee" in p and "name" in p:

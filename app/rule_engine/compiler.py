@@ -160,12 +160,7 @@ def compile_ruleset(raw_ruleset: dict[str, Any]) -> CompiledRuleset:
                     freeze = bool(llm_res["then"].get("freeze", False)) and decision == "DECLINE"
                     stop = bool(llm_res["stop"])
                 else:
-                    # Graceful degradation: never 422 the whole ruleset
-                    when_ast = {"any": []}
-                    decision = default_decision
-                    reason = default_reason
-                    freeze = False
-                    stop = False
+                    raise CompilationError(f"Failed to compile rule {rule_id}: {exc}") from exc
 
             facts_set: set[str] = set()
             _collect_facts(when_ast, facts_set)

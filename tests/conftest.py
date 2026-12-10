@@ -17,11 +17,11 @@ from app.models.database import Base
 
 
 @pytest_asyncio.fixture
-async def test_session_factory() -> AsyncGenerator[async_sessionmaker[AsyncSession], None]:
+async def test_session_factory(tmp_path) -> AsyncGenerator[async_sessionmaker[AsyncSession], None]:
+    db_file = tmp_path / "test_night_watch.db"
     engine = create_async_engine(
-        "sqlite+aiosqlite:///:memory:",
+        f"sqlite+aiosqlite:///{db_file}",
         connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
     )
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
